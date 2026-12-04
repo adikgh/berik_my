@@ -41,6 +41,25 @@ function domain_company(): ?array {
 	return $c;
 }
 
+// Old address of a company's own site (bes-barmak.kz/products/cat/?id=1) -> the same category of the menu.
+// Map: config/legacy_links.php (old id -> category name). Unknown links open the menu.
+function legacy_link(): void {
+	$d = domain_company();
+	$path = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+	if (!$d || !preg_match('~^/products(/|$)~', $path)) return;
+	$to = '/menu.php';
+	$map = is_file(__DIR__ . '/legacy_links.php') ? (array)(include __DIR__ . '/legacy_links.php') : [];
+	$name = $map[req_host()][(int)($_GET['id'] ?? 0)] ?? '';
+	if ($name !== '' && preg_match('~^/products/cat/?$~', $path)) {
+		$q = db()->prepare("SELECT id FROM product_catalog WHERE company_id = ? AND type = 'main' AND arh IS NULL
+			AND (TRIM(name_kz) = ? OR TRIM(name_ru) = ?) ORDER BY number, id LIMIT 1");
+		$q->execute([(int)$d['id'], $name, $name]);
+		if ($k = (int)$q->fetchColumn()) $to .= '?k=' . $k;
+	}
+	header('Location: ' . $to, true, 301);
+	exit;
+}
+
 // Admin site (dish photos): local OpenServer hosts end with .c, everything else is live
 function adm_base(): string {
 	return preg_match('~\.c$~', req_host()) ? '//adm.berik.c' : '//admb.gprog.kz';
