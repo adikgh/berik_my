@@ -177,27 +177,11 @@ $cfg = [
 // Menu link of this company: own domain needs no ?c
 $mlink = domain_company() ? '/menu.php?' : '/menu.php?c=' . rawurlencode(slug_of($c)) . '&';
 
-// Start page (look.start): category tiles with photos; a tile opens the dishes (?k=) in the usual template
-if (!empty($look['start']) && $cats && !isset($_GET['k']) && !isset($_GET['p']) && !isset($_GET['all'])) {
-	head('Мәзір · ' . $name, 'menu', '<link rel="stylesheet" href="/assets/css/menu.css?v=' . @filemtime(__DIR__ . '/assets/css/menu.css') . '">', $name);
-	$n = 0; ?>
-	<div class="ms_start">
-		<h1>Мәзір</h1>
-		<?php if (trim((string)$s['note']) !== ''): ?><p class="mn_note"><?= nl2br(e((string)$s['note'])) ?></p><?php endif; ?>
-		<div class="ms_grid">
-			<?php foreach ($cats as $id => $k): $wide = ++$n % 5 === 0; ?>
-				<a class="ms_t<?= $wide ? ' ms_w' : '' ?><?= ($k['img'] ?? '') === '' ? ' ms_noimg' : '' ?>" href="<?= e($mlink . 'k=' . $id) ?>">
-					<?php if (($k['img'] ?? '') !== ''): ?><img src="<?= e($k['img']) ?>" alt="" loading="<?= $n > 6 ? 'lazy' : 'eager' ?>" onerror="this.parentNode.classList.add('ms_noimg');this.remove()"><?php endif; ?>
-					<em aria-hidden="true"><?= e(($k['icon'] ?? '') !== '' ? $k['icon'] : food_icon($k['name'], (string)($k['items'][0]['name'] ?? ''))) ?></em>
-					<span><?= e($k['name']) ?></span>
-				</a>
-			<?php endforeach; ?>
-		</div>
-		<a class="ms_all" href="<?= e($mlink . 'all=1') ?>">Толық мәзір</a>
-	</div>
-	<?php foot();
-	exit;
-}
+// Catalog view (look.start, e.g. Бес Бармақ): first a page of category tiles, a tile opens the dishes (?k=);
+// cards like a printed menu (photo, name, price), view only: no cart and no ordering.
+$cat_mode = !empty($look['start']);
+$start = $cat_mode && $cats && !isset($_GET['k']) && !isset($_GET['p']) && !isset($_GET['all']);
+if ($cat_mode) $types = [];
 
 $tpl = $look['tpl'];
 $tcss = $tpl ? '<link rel="stylesheet" href="/assets/css/menu-t' . $tpl . '.css?v=' . @filemtime(__DIR__ . '/assets/css/menu-t' . $tpl . '.css') . '">' : '';
@@ -210,7 +194,7 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 	return '<div class="mn_ph" style="--h:' . ($i['id'] * 47 % 360) . '"><em aria-hidden="true">' . food_icon($i['name'], $cat) . '</em>' . $img . '</div>';
 };
 ?>
-<div class="mn_tpl<?= $tpl ? ' mn_t' . $tpl : '' ?>">
+<div class="mn_tpl<?= $tpl ? ' mn_t' . $tpl : '' ?><?= $cat_mode ? ' mn_old' : '' ?>">
 <?php if ($tpl):
 	// Template top row: where the order goes (table or branch address) and a cart button
 	$bb = $bfix ? (array_values(array_filter($br, fn($b) => (int)$b['id'] === $bfix))[0] ?? null) : ($br[0] ?? null);
@@ -223,18 +207,31 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 </div>
 <?php endif; ?>
 <div class="mn_head" id="mn_top">
-	<?php if (!empty($look['start'])): ?><a class="ms_back" href="<?= e(rtrim($mlink, '?&')) ?>">← Санаттар</a><?php endif; ?>
+	<?php if ($cat_mode && !$start): ?><a class="ms_back" href="<?= e(rtrim($mlink, '?&')) ?>">← Санаттар</a><?php endif; ?>
 	<?php if ($tpl): ?><p class="mn_hi"><?= $table ? 'Қош келдіңіз!' : 'Бүгін не жейміз?' ?></p><?php endif; ?>
 	<h1><?= e($name) ?></h1>
 	<?php if ($table): ?><p class="mn_table">🍽 Үстел №<?= $table ?></p><?php endif; ?>
 	<?php if (trim((string)$s['note']) !== ''): ?><p class="mn_note"><?= nl2br(e((string)$s['note'])) ?></p><?php endif; ?>
-	<?php if (!$types): ?><p class="alert"><?= plan_order_off((int)$c['id']) ? 'Онлайн тапсырыс уақытша қолжетімсіз. Мәзірді қарауға болады.' : 'Қазір мәзірден тапсырыс қабылданбайды, тек қарауға болады.' ?></p><?php endif; ?>
+	<?php if (!$types && !$cat_mode): ?><p class="alert"><?= plan_order_off((int)$c['id']) ? 'Онлайн тапсырыс уақытша қолжетімсіз. Мәзірді қарауға болады.' : 'Қазір мәзірден тапсырыс қабылданбайды, тек қарауға болады.' ?></p><?php endif; ?>
 </div>
 
-<?php if (!$cats): ?>
+<?php if ($start): $n = 0; ?>
+	<div class="ms_grid">
+		<?php foreach ($cats as $id => $k):
+			$wide = ++$n % 5 === 0;
+			// No category photo: the first dish photo of the category
+			$kimg = ($k['img'] ?? '') !== '' ? $k['img'] : (string)(array_values(array_filter(array_column($k['items'], 'img')))[0] ?? ''); ?>
+			<a class="ms_t<?= $wide ? ' ms_w' : '' ?><?= $kimg === '' ? ' ms_noimg' : '' ?>" href="<?= e($mlink . 'k=' . $id) ?>">
+				<?php if ($kimg !== ''): ?><img src="<?= e($kimg) ?>" alt="" loading="<?= $n > 6 ? 'lazy' : 'eager' ?>" onerror="this.parentNode.classList.add('ms_noimg');this.remove()"><?php endif; ?>
+				<em aria-hidden="true"><?= e(($k['icon'] ?? '') !== '' ? $k['icon'] : food_icon($k['name'], (string)($k['items'][0]['name'] ?? ''))) ?></em>
+				<span><?= e($k['name']) ?></span>
+			</a>
+		<?php endforeach; ?>
+	</div>
+<?php elseif (!$cats): ?>
 	<p class="empty">Мәзір бос.</p>
 <?php else: ?>
-	<?php if ($look['search']): ?><div class="mn_find"><input type="search" id="mn_q" placeholder="Мәзірден іздеу" autocomplete="off" aria-label="Мәзірден іздеу"><?php if ($tpl): ?><button type="button" class="mn_view" aria-label="Тізім не тор"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button><?php endif; ?></div><?php endif; ?>
+	<?php if ($look['search']): ?><div class="mn_find"><input type="search" id="mn_q" placeholder="Мәзірден іздеу" autocomplete="off" aria-label="Мәзірден іздеу"><?php if ($tpl && !$cat_mode): ?><button type="button" class="mn_view" aria-label="Тізім не тор"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button><?php endif; ?></div><?php endif; ?>
 	<nav class="mn_cats" id="cats">
 		<?php if ($tpl): ?><a href="#mn_top" class="mn_all"><i aria-hidden="true">🍽️</i><span>Барлығы</span></a><?php endif; ?>
 		<?php foreach ($cats as $id => $k): ?><a href="#cat<?= $id ?>"><i aria-hidden="true"<?= ($k['img'] ?? '') !== '' ? ' class="mn_cimg"' : '' ?>><?= cat_pic($k) ?></i><span><?= e($k['name']) ?></span></a><?php endforeach; ?>
@@ -243,7 +240,7 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 	<?php foreach ($cats as $id => $k): ?>
 		<section class="mn_sec" id="cat<?= $id ?>">
 			<h2><?= e($k['name']) ?><?php if ($tpl): ?> <small><?= count($k['items']) ?></small><?php endif; ?></h2>
-			<div class="mn_grid<?= $look['layout'] === 'grid' ? ' mn_tiles' : '' ?>">
+			<div class="mn_grid<?= $look['layout'] === 'grid' || $cat_mode ? ' mn_tiles' : '' ?>">
 				<?php foreach ($k['items'] as $i): ?>
 					<div class="mn_it<?= $i['stop'] ? ' mn_it_stop' : '' ?>"<?= $i['stop'] ? ' data-stop="1"' : '' ?> data-id="<?= $i['id'] ?>" data-cat="<?= $id ?>" data-name="<?= e($i['name']) ?>" data-price="<?= $i['price'] ?>" data-desc="<?= e($i['desc']) ?>" data-img="<?= $look['photos'] ? e($i['img']) : '' ?>" data-ico="<?= e(food_icon($i['name'], $k['name'])) ?>" data-h="<?= $i['id'] * 47 % 360 ?>">
 						<?= $media($i, $k['name']) ?>
@@ -366,18 +363,18 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 <?php if ($tpl): ?>
 <nav class="mn_nav" aria-label="Мәзір бөлімдері">
 	<a href="#mn_top" class="mn_nv on" data-go="top"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg><span>Мәзір</span></a>
-	<?php if ($look['search'] && $cats): ?><a href="#" class="mn_nv" data-go="find"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Іздеу</span></a><?php endif; ?>
+	<?php if ($look['search'] && $cats && !$start): ?><a href="#" class="mn_nv" data-go="find"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Іздеу</span></a><?php endif; ?>
 	<?php if ($types && $cats): ?><a href="#" class="mn_nv" data-go="cart"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 8h14l-1.2 12.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9zM9 10V6.5a3 3 0 0 1 6 0V10"/></svg><span>Себет</span><i class="mn_ncnt" hidden>0</i></a><?php endif; ?>
 	<?php if (!qr_mode()): ?>
 		<a href="<?= $me ? '/orders.php' : '/login.php' ?>" class="mn_nv"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 3h10l2 3v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6zM9 10h6M9 14h6"/></svg><span><?= $me ? 'Тапсырыстар' : 'Кіру' ?></span></a>
 		<?php if ($me): ?><a href="/profile.php" class="mn_nv"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span>Профиль</span></a><?php endif; ?>
-	<?php else: // QR: the client can sign in to his own account (name and phone fill in, orders go to his account) ?>
+	<?php elseif (!$cat_mode): // QR: the client can sign in to his own account (name and phone fill in, orders go to his account) ?>
 		<a href="<?= $me ? '/exit.php' : '/login.php' ?>" class="mn_nv"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span><?= $me ? 'Шығу' : 'Кіру' ?></span></a>
 	<?php endif; ?>
 </nav>
 <?php endif; ?>
 </div>
-<?php if ($cats): ?>
+<?php if ($cats && !$start): ?>
 <script>window.MENU = <?= json_encode($cfg, JSON_UNESCAPED_UNICODE) ?>;</script>
 <script src="/assets/js/menu.js?v=<?= @filemtime(__DIR__ . '/assets/js/menu.js') ?>"></script>
 <?php endif; ?>
