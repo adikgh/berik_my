@@ -2,6 +2,7 @@
 // Company menu with ordering. In the cabinet it is the "Мәзір" tab;
 // on the QR host (qr.*) it is the whole site and needs no login.
 // Links: /menu.php?c=<company slug>[&b=<branch id>][&t=<table no>]
+// On a company's own domain (company.domain): https://bes-barmak.kz/ [?t=5&b=2], no ?c needed.
 require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/config/layout.php';
 require_once __DIR__ . '/config/xpay.php';
@@ -9,10 +10,11 @@ require_once __DIR__ . '/config/xpay.php';
 $me = me();
 if ($me && !profile_done($me) && !qr_mode()) $me = null; // unfinished profile orders like a guest
 $c = current_company();
-if ($c && !empty($_GET['c']) && slug_of($c) !== slug_clean((string)$_GET['c'])) $c = null;
+$own = domain_company() !== null; // company's own domain: only its menu, never the list of other places
+if ($c && !$own && !empty($_GET['c']) && slug_of($c) !== slug_clean((string)$_GET['c'])) $c = null;
 $s = $c ? menu_set((int)$c['id']) : null;
 // A remembered place whose menu is off: show the list of open ones instead
-if ($c && !$s['is_on'] && empty($_GET['c'])) { $c = null; $s = null; }
+if ($c && !$own && !$s['is_on'] && empty($_GET['c'])) { $c = null; $s = null; }
 
 // Table and branch from the QR link stay for this company while the session lives
 if ($c && isset($_GET['t'])) $_SESSION['menu_t'][(int)$c['id']] = max(0, (int)$_GET['t']);
