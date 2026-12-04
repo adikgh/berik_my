@@ -209,10 +209,10 @@ body:has(.mn_tpl .mn_nav) .mn_bar { bottom: calc(84px + env(safe-area-inset-bott
    Ornament stays in the background; every card sits on a calm surface so text never lies on the pattern. */
 body:has(.mn_old) .top { display: none; }
 .mn_tpl.mn_old.mn_t17 { background-image: var(--orn); background-size: 56px; }
-.mn_tpl.mn_old .mn_grid.mn_tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.mn_tpl.mn_old .mn_tiles .mn_it { display: flex; flex-direction: column; gap: 0; padding: 6px; border: 0; border-radius: 16px; background: var(--card, #fff); box-shadow: inset 0 0 0 1px var(--line, rgba(0, 0, 0, .06)); overflow: visible; }
+.mn_tpl.mn_old .mn_grid.mn_tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mn_tpl.mn_old .mn_tiles .mn_it { display: flex; flex-direction: column; gap: 0; padding: 4px; border: 0; border-radius: 14px; background: var(--card, #fff); box-shadow: inset 0 0 0 1px var(--line, rgba(0, 0, 0, .06)); overflow: visible; }
 .mn_tpl.mn_old .mn_tiles .mn_it > .mn_ph { order: 0; width: 100%; height: auto; aspect-ratio: 1; border-radius: 10px; overflow: hidden; }
-.mn_tpl.mn_old .mn_tiles .mn_it_b { display: flex; flex: 1; flex-direction: column; padding: 10px 6px 6px; }
+.mn_tpl.mn_old .mn_tiles .mn_it_b { display: flex; flex: 1; flex-direction: column; padding: 8px 6px 6px; }
 .mn_tpl.mn_old .mn_tiles .mn_it_b > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 	font-family: inherit; font-size: 15px; font-weight: 500; line-height: 1.35; letter-spacing: 0; text-transform: none; color: var(--text, #222); }
 .mn_tpl.mn_old .mn_tiles .mn_it_b > b::before { display: none; }
