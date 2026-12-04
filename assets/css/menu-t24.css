@@ -1,0 +1,94 @@
+/* Шаблон-24: Гриль Вип «Шоқ»: көмір-қоңыр бет, шоқ-қызғылт сары акцент, үлкен фото карточкалар, жазу фото үстінде */
+@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap");
+body:has(.mn_t24) { --bg: #14110f; --card: #1d1916; --text: #f5efe8; --muted: #a39689; --line: #2c2622; color-scheme: dark; background: #14110f; }
+.mn_t24 { --ink: #f5efe8; --soft: #26201c; --on: #fff; font-family: 'Montserrat', system-ui, sans-serif; }
+body:has(.mn_t24) .top .brand { font-family: 'Montserrat', system-ui, sans-serif; }
+.mn_t24 h1, .mn_t24 h2, .mn_t24 .mn_c_name { font-family: 'Montserrat', system-ui, sans-serif; }
+/* Text on the accent colour: white on a dark accent, black on a light one */
+@supports (color: lch(from red l c h)) { .mn_t24 { --on: lch(from var(--green) calc((70 - l) * infinity) 0 0); } }
+.mn_t24 .mn_it:not(.on) .mn_plus, .mn_t24 .mn_c_add, .mn_t24 button[type=submit], .mn_t24 .mn_bar .mn_cnt, .mn_t24 .mn_up_it.ok .mn_up_add, .mn_t24 .mn_ok, .mn_t24 .btn { color: var(--on); }
+
+/* Emoji tile for a dish with no photo; a real photo covers it */
+.mn_tpl .mn_ph { position: relative; display: grid; place-items: center; overflow: hidden; flex: none;
+	background: radial-gradient(circle at 32% 28%, hsl(var(--h) 30% 26%), hsl(var(--h) 24% 15%)); }
+.mn_tpl .mn_ph em { font-style: normal; font-size: 42px; line-height: 1; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .18)); }
+.mn_tpl .mn_ph img { position: absolute; inset: 0; order: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; background: none; }
+.mn_tpl .mn_c_ph { display: grid; place-items: center; width: 100%; aspect-ratio: 1 / .72;
+	background: radial-gradient(circle at 50% 40%, hsl(var(--h, 25) 30% 26%), hsl(var(--h, 25) 24% 15%)); }
+.mn_tpl .mn_c_ph[hidden] { display: none; }
+.mn_tpl .mn_c_ph em { font-style: normal; font-size: 110px; line-height: 1; filter: drop-shadow(0 14px 18px rgba(0, 0, 0, .2)); }
+.mn_t24 .mn_card .mn_box > .mn_c_ph { margin: 0 !important; }
+.mn_tpl .mn_up_it .mn_ph { width: 100%; aspect-ratio: 1; border-radius: 10px; }
+.mn_tpl .mn_up_it .mn_ph em { font-size: 38px; }
+.mn_tpl .mn_up_list { scroll-padding: 0 16px; }
+.mn_t24 .mn_sec { scroll-margin-top: 80px; }
+.mn_t24 .mn_cats a i { font-style: normal; }
+.mn_t24 .mn_cats a { display: inline-flex; align-items: center; gap: 6px; }
+.mn_t24 .mn_tiles .mn_it > .mn_ph { width: 100%; height: auto; aspect-ratio: 1; }
+.mn_t24 .mn_tiles .mn_ph em { font-size: 54px; }
+.mn_t24 .mn_pr { white-space: nowrap; }
+.mn_t24 .mn_tiles .mn_it_b .row { flex-wrap: wrap; row-gap: 6px; }
+
+/* Dark page: sheets, fields and steppers */
+.mn_t24 .mn_box, .mn_t24 .mn_c_foot { background: var(--card); }
+.mn_t24 .mn_c_foot { border-top-color: var(--line); }
+.mn_t24 input, .mn_t24 select, .mn_t24 .mn_form input, .mn_t24 .mn_form select { background: var(--soft); color: var(--text); border-color: transparent; }
+.mn_t24 input::placeholder { color: var(--muted); }
+.mn_t24 .mn_find input:focus { background: var(--soft); }
+.mn_t24 .mn_types { background: var(--soft); }
+.mn_t24 .mn_types input:checked + span { background: var(--line); box-shadow: none; }
+.mn_t24 .mn_q { background: var(--soft); }
+.mn_t24 .mn_q button, .mn_t24 .mn_up_add { background: var(--line); color: var(--text); box-shadow: none; }
+.mn_t24 .mn_x { background: rgba(0, 0, 0, .6); color: #fff; }
+.mn_t24 .mn_note, .mn_t24 .mn_up_it { background: var(--soft); color: var(--text); }
+.mn_t24 .alert { background: #3b1f1c; color: #ffb4a8; }
+.mn_t24 .mn_c_img { background: var(--soft); }
+.mn_t24 button.link { color: var(--muted); }
+.mn_t24 .mn_find::before { filter: invert(1); opacity: .5; }
+
+body:has(.mn_t24) .top { display: none; }
+.mn_t24 .mn_tb_ic, .mn_t24 .mn_tcart { background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+/* Head: ember glow behind a heavy uppercase name */
+.mn_t24 .mn_head { position: relative; padding: 18px 16px 22px; margin: 0 -16px; background: radial-gradient(120% 90% at 100% 0, color-mix(in srgb, var(--green) 38%, transparent), transparent 60%); }
+.mn_t24 .mn_hi { margin: 0 0 4px; color: var(--green); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 3px; }
+.mn_t24 .mn_head h1 { font-size: 38px; font-weight: 800; text-transform: uppercase; letter-spacing: -.5px; line-height: .98; }
+.mn_t24 .mn_table { background: var(--green); color: var(--on); }
+.mn_t24 .mn_note { border: 1px solid var(--line); }
+.mn_t24 .mn_find input { padding: 14px 16px 14px 44px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.mn_t24 .mn_find::before { left: 16px; }
+.mn_t24 .mn_find input:focus { outline: 1px solid var(--green); }
+.mn_t24 .mn_view { border-radius: 14px; background: var(--green); color: var(--on); }
+.mn_t24 .mn_cats { gap: 8px; background: rgba(20, 17, 15, .95); }
+.mn_t24 .mn_cats a { padding: 9px 15px 9px 11px; border-radius: 12px; background: var(--card); color: var(--muted); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .4px; box-shadow: inset 0 0 0 1px var(--line); }
+.mn_t24 .mn_cats a.on { background: var(--green); color: var(--on); box-shadow: none; }
+.mn_t24 .mn_all { display: inline-flex; }
+.mn_t24 .mn_sec h2 { display: flex; align-items: center; gap: 10px; margin: 28px 0 12px; font-size: 22px; font-weight: 800; text-transform: uppercase; }
+.mn_t24 .mn_sec h2::before { content: ""; width: 6px; height: 22px; border-radius: 3px; background: var(--green); box-shadow: 0 0 14px var(--green); }
+.mn_t24 .mn_sec h2 small { color: var(--muted); font-size: 12px; font-weight: 600; }
+/* Dishes: a wide photo card, name and price laid over a dark fade */
+.mn_t24 .mn_grid { gap: 14px; }
+.mn_t24 .mn_it { position: relative; flex-direction: column; gap: 0; padding: 0; border: 0; border-radius: 20px; overflow: hidden; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.mn_t24 .mn_it > .mn_ph { order: 0; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 0; }
+.mn_t24 .mn_it > .mn_ph::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(20, 17, 15, .92)); }
+.mn_t24 .mn_it > .mn_ph em { margin-bottom: 44px; }
+.mn_t24 .mn_it_b { position: relative; margin-top: -64px; padding: 0 14px 14px; z-index: 1; }
+.mn_t24 .mn_it_b > b { font-weight: 800; font-size: 18px; text-transform: uppercase; letter-spacing: -.2px; text-shadow: 0 2px 10px rgba(0, 0, 0, .5); }
+.mn_t24 .mn_it_b small { color: #c9bdb1; }
+.mn_t24 .mn_pr { color: var(--green); font-weight: 800; font-size: 18px; }
+.mn_t24 .mn_tiles { gap: 10px; }
+.mn_t24 .mn_tiles .mn_it > .mn_ph { aspect-ratio: 1; }
+.mn_t24 .mn_tiles .mn_it_b { margin-top: -48px; padding: 0 10px 12px; }
+.mn_t24 .mn_tiles .mn_it_b > b { font-size: 14px; }
+.mn_t24 .mn_tiles .mn_pr { font-size: 15px; }
+.mn_t24 .mn_it:not(.on) .mn_plus { width: 38px; height: 38px; border-radius: 12px; font-size: 20px; box-shadow: 0 0 18px color-mix(in srgb, var(--green) 55%, transparent); }
+.mn_t24 .mn_q, .mn_t24 .mn_q button { border-radius: 12px; }
+.mn_t24 .mn_bar { border-radius: 16px; background: var(--green); color: var(--on); box-shadow: 0 0 30px color-mix(in srgb, var(--green) 45%, transparent); }
+.mn_t24 .mn_bar .mn_cnt { background: rgba(0, 0, 0, .3); color: inherit; }
+.mn_t24 .mn_card .mn_box { border-radius: 24px 24px 0 0; }
+.mn_t24 .mn_c_name { font-weight: 800; text-transform: uppercase; }
+.mn_t24 .mn_c_pr { color: var(--green); font-size: 22px; font-weight: 800; }
+.mn_t24 .mn_c_add, .mn_t24 button[type=submit] { border-radius: 14px; text-transform: uppercase; font-weight: 800; letter-spacing: .5px; }
+@media (min-width: 720px) { .mn_t24 .mn_card .mn_box { border-radius: 24px; } }
+.mn_t24 .mn_nav { border-radius: 18px; background: #221d1a; box-shadow: inset 0 0 0 1px var(--line), 0 12px 30px rgba(0, 0, 0, .5); }
+.mn_t24 .mn_nv { border-radius: 12px; }
+.mn_t24 .mn_nv .mn_ncnt { box-shadow: 0 0 0 2px #221d1a; }

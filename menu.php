@@ -142,6 +142,8 @@ if (!$s['is_on']) {
 
 $cats = menu_items((int)$c['id']);
 $look = menu_look($s);
+// Арнайы шаблон тек өз компаниясында (config/menu_tpls.php), басқада Негізгі
+$look['tpl'] = mtpl_valid($look['tpl'], slug_of($c));
 $types = menu_types($c, $s, $table > 0);
 $br = branches((int)$c['id']);
 $bfix = (int)($_SESSION['menu_b'][(int)$c['id']] ?? 0);
