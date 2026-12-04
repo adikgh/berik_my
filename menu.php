@@ -2,6 +2,8 @@
 // Company menu with ordering. In the cabinet it is the "Мәзір" tab;
 // on the QR host (qr.*) it is the whole site and needs no login.
 // Links: /menu.php?c=<company slug>[&b=<branch id>][&t=<table no>]
+// On a company's own domain (company.domain): https://bes-barmak.kz/ [?t=5&b=2], no ?c needed.
+// &k=<category id> opens the menu at that category (QR on each page of a printed menu).
 require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/config/layout.php';
 require_once __DIR__ . '/config/xpay.php';
@@ -9,10 +11,11 @@ require_once __DIR__ . '/config/xpay.php';
 $me = me();
 if ($me && !profile_done($me) && !qr_mode()) $me = null; // unfinished profile orders like a guest
 $c = current_company();
-if ($c && !empty($_GET['c']) && slug_of($c) !== slug_clean((string)$_GET['c'])) $c = null;
+$own = domain_company() !== null; // company's own domain: only its menu, never the list of other places
+if ($c && !$own && !empty($_GET['c']) && slug_of($c) !== slug_clean((string)$_GET['c'])) $c = null;
 $s = $c ? menu_set((int)$c['id']) : null;
 // A remembered place whose menu is off: show the list of open ones instead
-if ($c && !$s['is_on'] && empty($_GET['c'])) { $c = null; $s = null; }
+if ($c && !$own && !$s['is_on'] && empty($_GET['c'])) { $c = null; $s = null; }
 
 // Table and branch from the QR link stay for this company while the session lives
 if ($c && isset($_GET['t'])) $_SESSION['menu_t'][(int)$c['id']] = max(0, (int)$_GET['t']);
@@ -171,6 +174,31 @@ $cfg = [
 	'xpay' => ($xc = xpay_cfg((int)$c['id'])) ? xpay_opts($xc) : 0,
 ];
 
+// Menu link of this company: own domain needs no ?c
+$mlink = domain_company() ? '/menu.php?' : '/menu.php?c=' . rawurlencode(slug_of($c)) . '&';
+
+// Start page (look.start): category tiles with photos; a tile opens the dishes (?k=) in the usual template
+if (!empty($look['start']) && $cats && !isset($_GET['k']) && !isset($_GET['p']) && !isset($_GET['all'])) {
+	head('Мәзір · ' . $name, 'menu', '<link rel="stylesheet" href="/assets/css/menu.css?v=' . @filemtime(__DIR__ . '/assets/css/menu.css') . '">', $name);
+	$n = 0; ?>
+	<div class="ms_start">
+		<h1>Мәзір</h1>
+		<?php if (trim((string)$s['note']) !== ''): ?><p class="mn_note"><?= nl2br(e((string)$s['note'])) ?></p><?php endif; ?>
+		<div class="ms_grid">
+			<?php foreach ($cats as $id => $k): $wide = ++$n % 5 === 0; ?>
+				<a class="ms_t<?= $wide ? ' ms_w' : '' ?><?= ($k['img'] ?? '') === '' ? ' ms_noimg' : '' ?>" href="<?= e($mlink . 'k=' . $id) ?>">
+					<?php if (($k['img'] ?? '') !== ''): ?><img src="<?= e($k['img']) ?>" alt="" loading="<?= $n > 6 ? 'lazy' : 'eager' ?>" onerror="this.parentNode.classList.add('ms_noimg');this.remove()"><?php endif; ?>
+					<em aria-hidden="true"><?= e(($k['icon'] ?? '') !== '' ? $k['icon'] : food_icon($k['name'], (string)($k['items'][0]['name'] ?? ''))) ?></em>
+					<span><?= e($k['name']) ?></span>
+				</a>
+			<?php endforeach; ?>
+		</div>
+		<a class="ms_all" href="<?= e($mlink . 'all=1') ?>">Толық мәзір</a>
+	</div>
+	<?php foot();
+	exit;
+}
+
 $tpl = $look['tpl'];
 $tcss = $tpl ? '<link rel="stylesheet" href="/assets/css/menu-t' . $tpl . '.css?v=' . @filemtime(__DIR__ . '/assets/css/menu-t' . $tpl . '.css') . '">' : '';
 $GLOBALS['mn_nav'] = (bool)$tpl;
@@ -195,6 +223,7 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 </div>
 <?php endif; ?>
 <div class="mn_head" id="mn_top">
+	<?php if (!empty($look['start'])): ?><a class="ms_back" href="<?= e(rtrim($mlink, '?&')) ?>">← Санаттар</a><?php endif; ?>
 	<?php if ($tpl): ?><p class="mn_hi"><?= $table ? 'Қош келдіңіз!' : 'Бүгін не жейміз?' ?></p><?php endif; ?>
 	<h1><?= e($name) ?></h1>
 	<?php if ($table): ?><p class="mn_table">🍽 Үстел №<?= $table ?></p><?php endif; ?>

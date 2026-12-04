@@ -4,10 +4,65 @@ require_once __DIR__ . '/stop_list.php';
 // QR menu is this same site opened by another host (alias), e.g. qr.berik.c:
 // then the menu opens without login. Settings per company: company_menu (admin ▸ QR меню).
 
-// Host alias that opens the QR menu
+// Host alias that opens the QR menu: qr.berik.c, qrb.gprog.kz, menu.* ...
+// or a company's own domain (company.domain, e.g. bes-barmak.kz), which opens only that company's menu.
 function qr_mode(): bool {
-	// qr.berik.c, qrb.gprog.kz, menu.* ...
-	return (bool)preg_match('~^(qr|menu)[a-z0-9]?[.-]~i', (string)($_SERVER['HTTP_HOST'] ?? ''));
+	return (bool)preg_match('~^(qr|menu)[a-z0-9]?[.-]~i', (string)($_SERVER['HTTP_HOST'] ?? '')) || domain_company() !== null;
+}
+
+// Request host without port and www.
+function req_host(): string {
+	$h = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
+	$h = preg_replace('~:\d+$~', '', $h);
+	return (string)preg_replace('~^www\.~', '', $h);
+}
+
+function domain_col(): bool {
+	static $has = null;
+	if ($has === null) {
+		try {
+			$q = db()->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'company' AND COLUMN_NAME = 'domain'");
+			$has = (int)$q->fetchColumn() > 0;
+		} catch (Throwable $e) { $has = false; }
+	}
+	return $has;
+}
+
+// The company whose own domain this request came to (null on our own hosts)
+function domain_company(): ?array {
+	static $done = false, $c = null;
+	if ($done) return $c;
+	$done = true;
+	$h = req_host();
+	if ($h === '' || filter_var($h, FILTER_VALIDATE_IP) || preg_match('~(^|\.)(gprog\.kz|berik\.c|localhost)$~', $h) || !domain_col()) return null;
+	$q = db()->prepare('SELECT * FROM company WHERE domain = ? AND (end_dt IS NULL OR end_dt > NOW()) LIMIT 1');
+	$q->execute([$h]);
+	$c = $q->fetch() ?: null;
+	return $c;
+}
+
+// Old address of a company's own site (bes-barmak.kz/products/cat/?id=1) -> the same category of the menu.
+// Map: config/legacy_links.php (old id -> category name). Unknown links open the menu.
+function legacy_link(): void {
+	$d = domain_company();
+	$path = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+	if (!$d || !preg_match('~^/products(/|$)~', $path)) return;
+	$to = '/menu.php';
+	$map = is_file(__DIR__ . '/legacy_links.php') ? (array)(include __DIR__ . '/legacy_links.php') : [];
+	$name = $map[req_host()][(int)($_GET['id'] ?? 0)] ?? '';
+	if ($name !== '' && preg_match('~^/products/cat/?$~', $path)) {
+		$q = db()->prepare("SELECT id FROM product_catalog WHERE company_id = ? AND type = 'main' AND arh IS NULL
+			AND (TRIM(name_kz) = ? OR TRIM(name_ru) = ?) ORDER BY number, id LIMIT 1");
+		$q->execute([(int)$d['id'], $name, $name]);
+		if ($k = (int)$q->fetchColumn()) $to .= '?k=' . $k;
+	}
+	header('Location: ' . $to, true, 301);
+	exit;
+}
+
+// Admin site (dish photos): local OpenServer hosts end with .c, everything else is live
+function adm_base(): string {
+	return preg_match('~\.c$~', req_host()) ? '//adm.berik.c' : '//admb.gprog.kz';
 }
 
 // Dish photos live on the admin site
@@ -22,7 +77,7 @@ function img_url(?string $img): string {
 	$img = (string)$img;
 	if ($img === '') return '';
 	if (preg_match('~^https?://~', $img)) return $img;
-	$host = preg_match('~gprog\.kz$~i', (string)($_SERVER['HTTP_HOST'] ?? '')) ? '//admb.gprog.kz' : '//adm.berik.c';
+	$host = adm_base();
 	return $host . '/assets/uploads/products/' . rawurlencode($img);
 }
 
@@ -128,6 +183,7 @@ function slug_of(array $c): string {
 // Remember the company the client came through (link ?c=<slug>), for a year.
 // An old link with the code is sent on to the same address with the slug.
 function remember_company(): void {
+	if ($d = domain_company()) { $_SESSION['menu_c'] = (int)$d['id']; return; } // own domain: always this company, ?c is ignored
 	if (!isset($_GET['c'])) return;
 	$by_code = false;
 	$c = company_by_link((string)$_GET['c'], $by_code);
@@ -146,6 +202,7 @@ function remember_company(): void {
 
 // The company whose menu is shown now
 function current_company(): ?array {
+	if ($d = domain_company()) return $d;
 	if (!empty($_SESSION['menu_c'])) return company_by_id((int)$_SESSION['menu_c']);
 	if (!empty($_COOKIE['menu_c'])) {
 		$c = company_by_slug((string)$_COOKIE['menu_c']) ?: company_by_code((string)$_COOKIE['menu_c']); // code: cookie from before the slug
@@ -165,7 +222,7 @@ function menu_set(int $cid): array {
 
 // Look of the menu, set in admin «QR меню» → «Мәзір көрінісі» (company_menu.look, JSON)
 function menu_look(array $s): array {
-	$l = ['tpl' => 0, 'accent' => '#0ea768', 'layout' => 'list', 'photos' => 1, 'search' => 1, 'card' => 1, 'upsell' => 1];
+	$l = ['tpl' => 0, 'accent' => '#0ea768', 'layout' => 'list', 'photos' => 1, 'search' => 1, 'card' => 1, 'upsell' => 1, 'start' => 0];
 	$j = json_decode((string)($s['look'] ?? ''), true);
 	if (is_array($j)) $l = array_merge($l, array_intersect_key($j, $l));
 	if (!preg_match('/^#[0-9a-f]{6}$/i', (string)$l['accent'])) $l['accent'] = '#0ea768';
@@ -233,7 +290,7 @@ function cat_pic_cols(): bool {
 function cat_img_url(string $img): string {
 	if ($img === '') return '';
 	if (preg_match('~^https?://~', $img)) return $img;
-	$host = preg_match('~gprog\.kz$~i', (string)($_SERVER['HTTP_HOST'] ?? '')) ? '//admb.gprog.kz' : '//adm.berik.c';
+	$host = adm_base();
 	return $host . '/assets/uploads/catalog/' . rawurlencode($img);
 }
 // What sits in the category chip: the photo, else the chosen emoji, else a guessed emoji
