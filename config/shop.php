@@ -169,7 +169,7 @@ function menu_look(array $s): array {
 	$j = json_decode((string)($s['look'] ?? ''), true);
 	if (is_array($j)) $l = array_merge($l, array_intersect_key($j, $l));
 	if (!preg_match('/^#[0-9a-f]{6}$/i', (string)$l['accent'])) $l['accent'] = '#0ea768';
-	$l['tpl'] = (int)$l['tpl'] >= 1 && (int)$l['tpl'] <= 16 ? (int)$l['tpl'] : 0; // 0 = негізгі, 1..16 = Шаблон-N (assets/css/menu-tN.css)
+	$l['tpl'] = (int)$l['tpl'] >= 1 && (int)$l['tpl'] <= 17 ? (int)$l['tpl'] : 0; // 0 = негізгі, 1..17 = Шаблон-N (assets/css/menu-tN.css)
 	return $l;
 }
 
