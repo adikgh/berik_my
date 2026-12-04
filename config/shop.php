@@ -222,7 +222,7 @@ function menu_set(int $cid): array {
 
 // Look of the menu, set in admin «QR меню» → «Мәзір көрінісі» (company_menu.look, JSON)
 function menu_look(array $s): array {
-	$l = ['tpl' => 0, 'accent' => '#0ea768', 'layout' => 'list', 'photos' => 1, 'search' => 1, 'card' => 1, 'upsell' => 1];
+	$l = ['tpl' => 0, 'accent' => '#0ea768', 'layout' => 'list', 'photos' => 1, 'search' => 1, 'card' => 1, 'upsell' => 1, 'start' => 0];
 	$j = json_decode((string)($s['look'] ?? ''), true);
 	if (is_array($j)) $l = array_merge($l, array_intersect_key($j, $l));
 	if (!preg_match('/^#[0-9a-f]{6}$/i', (string)$l['accent'])) $l['accent'] = '#0ea768';

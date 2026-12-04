@@ -174,6 +174,31 @@ $cfg = [
 	'xpay' => ($xc = xpay_cfg((int)$c['id'])) ? xpay_opts($xc) : 0,
 ];
 
+// Menu link of this company: own domain needs no ?c
+$mlink = domain_company() ? '/menu.php?' : '/menu.php?c=' . rawurlencode(slug_of($c)) . '&';
+
+// Start page (look.start): category tiles with photos; a tile opens the dishes (?k=) in the usual template
+if (!empty($look['start']) && $cats && !isset($_GET['k']) && !isset($_GET['p']) && !isset($_GET['all'])) {
+	head('Мәзір · ' . $name, 'menu', '<link rel="stylesheet" href="/assets/css/menu.css?v=' . @filemtime(__DIR__ . '/assets/css/menu.css') . '">', $name);
+	$n = 0; ?>
+	<div class="ms_start">
+		<h1>Мәзір</h1>
+		<?php if (trim((string)$s['note']) !== ''): ?><p class="mn_note"><?= nl2br(e((string)$s['note'])) ?></p><?php endif; ?>
+		<div class="ms_grid">
+			<?php foreach ($cats as $id => $k): $wide = ++$n % 5 === 0; ?>
+				<a class="ms_t<?= $wide ? ' ms_w' : '' ?><?= ($k['img'] ?? '') === '' ? ' ms_noimg' : '' ?>" href="<?= e($mlink . 'k=' . $id) ?>">
+					<?php if (($k['img'] ?? '') !== ''): ?><img src="<?= e($k['img']) ?>" alt="" loading="<?= $n > 6 ? 'lazy' : 'eager' ?>" onerror="this.parentNode.classList.add('ms_noimg');this.remove()"><?php endif; ?>
+					<em aria-hidden="true"><?= e(($k['icon'] ?? '') !== '' ? $k['icon'] : food_icon($k['name'], (string)($k['items'][0]['name'] ?? ''))) ?></em>
+					<span><?= e($k['name']) ?></span>
+				</a>
+			<?php endforeach; ?>
+		</div>
+		<a class="ms_all" href="<?= e($mlink . 'all=1') ?>">Толық мәзір</a>
+	</div>
+	<?php foot();
+	exit;
+}
+
 $tpl = $look['tpl'];
 $tcss = $tpl ? '<link rel="stylesheet" href="/assets/css/menu-t' . $tpl . '.css?v=' . @filemtime(__DIR__ . '/assets/css/menu-t' . $tpl . '.css') . '">' : '';
 $GLOBALS['mn_nav'] = (bool)$tpl;
@@ -198,6 +223,7 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 </div>
 <?php endif; ?>
 <div class="mn_head" id="mn_top">
+	<?php if (!empty($look['start'])): ?><a class="ms_back" href="<?= e(rtrim($mlink, '?&')) ?>">← Санаттар</a><?php endif; ?>
 	<?php if ($tpl): ?><p class="mn_hi"><?= $table ? 'Қош келдіңіз!' : 'Бүгін не жейміз?' ?></p><?php endif; ?>
 	<h1><?= e($name) ?></h1>
 	<?php if ($table): ?><p class="mn_table">🍽 Үстел №<?= $table ?></p><?php endif; ?>
