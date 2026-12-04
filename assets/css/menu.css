@@ -192,7 +192,7 @@ body:has(.mn_tpl .mn_nav) .mn_bar { bottom: calc(84px + env(safe-area-inset-bott
 .mn_pay_n svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; }
 
 /* Start page (look.start): category tiles with photos, like a printed menu's contents */
-.ms_grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0 110px; }
+.ms_grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0 24px; }
 .ms_t { position: relative; display: block; height: 150px; border-radius: 10px; overflow: hidden; background: #f4f4f2; text-decoration: none; }
 .ms_t.ms_w { grid-column: 1 / -1; height: 300px; }
 .ms_t img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -218,3 +218,4 @@ body:has(.mn_old) .top { display: none; }
 .mn_tpl.mn_old .mn_tiles .mn_it_b .row { margin-top: 6px; }
 .mn_tpl.mn_old .mn_tiles .mn_pr { font-size: 19px; font-weight: 800; color: var(--text, #222); }
 .mn_tpl.mn_old .ms_back { color: inherit; }
+body:has(.mn_old) .wrap { padding-bottom: 32px; }

@@ -216,6 +216,13 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 </div>
 
 <?php if ($start): $n = 0; ?>
+	<?php if ($look['search']): // search on the start page opens the whole menu filtered (?all=1&q=) ?>
+		<form class="mn_find" action="/menu.php" method="get">
+			<?php if (!domain_company()): ?><input type="hidden" name="c" value="<?= e(slug_of($c)) ?>"><?php endif; ?>
+			<input type="hidden" name="all" value="1">
+			<input type="search" name="q" placeholder="Мәзірден іздеу" autocomplete="off" aria-label="Мәзірден іздеу" enterkeyhint="search">
+		</form>
+	<?php endif; ?>
 	<div class="ms_grid">
 		<?php foreach ($cats as $id => $k):
 			$wide = ++$n % 5 === 0;
@@ -360,7 +367,7 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 	</div>
 </div>
 <?php endif; ?>
-<?php if ($tpl): ?>
+<?php if ($tpl && !$cat_mode): // catalog view needs no bottom bar ?>
 <nav class="mn_nav" aria-label="Мәзір бөлімдері">
 	<a href="#mn_top" class="mn_nv on" data-go="top"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg><span>Мәзір</span></a>
 	<?php if ($look['search'] && $cats && !$start): ?><a href="#" class="mn_nv" data-go="find"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Іздеу</span></a><?php endif; ?>
