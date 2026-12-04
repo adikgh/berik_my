@@ -211,6 +211,9 @@
 		$('#cats').hidden = !!s;
 		$('.mn_none').hidden = any;
 	});
+	// Search typed on the catalog start page comes as ?q=
+	var q0 = new URL(location.href).searchParams.get('q');
+	if (q && q0) { q.value = q0; q.dispatchEvent(new Event('input')); }
 
 	if (canBuy) {
 		var open = function () {

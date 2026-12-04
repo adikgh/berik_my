@@ -216,6 +216,13 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 </div>
 
 <?php if ($start): $n = 0; ?>
+	<?php if ($look['search']): // search on the start page opens the whole menu filtered (?all=1&q=) ?>
+		<form class="mn_find" action="/menu.php" method="get">
+			<?php if (!domain_company()): ?><input type="hidden" name="c" value="<?= e(slug_of($c)) ?>"><?php endif; ?>
+			<input type="hidden" name="all" value="1">
+			<input type="search" name="q" placeholder="Мәзірден іздеу" autocomplete="off" aria-label="Мәзірден іздеу" enterkeyhint="search">
+		</form>
+	<?php endif; ?>
 	<div class="ms_grid">
 		<?php foreach ($cats as $id => $k):
 			$wide = ++$n % 5 === 0;
