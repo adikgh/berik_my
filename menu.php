@@ -3,6 +3,7 @@
 // on the QR host (qr.*) it is the whole site and needs no login.
 // Links: /menu.php?c=<company slug>[&b=<branch id>][&t=<table no>]
 // On a company's own domain (company.domain): https://bes-barmak.kz/ [?t=5&b=2], no ?c needed.
+// &k=<category id> opens the menu at that category (QR on each page of a printed menu).
 require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/config/layout.php';
 require_once __DIR__ . '/config/xpay.php';

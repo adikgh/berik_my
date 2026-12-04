@@ -327,6 +327,14 @@
 		arc();
 	}
 
+	// Link to one category (?k=<id>): QR on each page of a printed menu opens the menu at that category
+	var k0 = new URL(location.href).searchParams.get('k'), ks = k0 && document.getElementById('cat' + k0);
+	if (ks) {
+		var kgo = function () { ks.scrollIntoView({ block: 'start' }); };
+		kgo();
+		window.addEventListener('load', function () { if (window.scrollY < 40 || Math.abs(ks.getBoundingClientRect().top) > 200) kgo(); }, { once: true });
+	}
+
 	draw();
 	var p0 = new URL(location.href).searchParams.get('p');
 	if (p0 && items[p0] && M.card !== 0) openCard(p0, false);
