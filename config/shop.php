@@ -358,7 +358,7 @@ function menu_items(int $cid, int $bid = 0): array {
 	$pic = cat_pic_cols() ? ', img, icon' : '';
 	$bw = $bid ? ' AND (branch_id IS NULL OR branch_id = ' . $bid . ')' : ''; // точка бойынша бөлек мәзір
 	$cats = db()->prepare("SELECT id, COALESCE(NULLIF(name_kz, ''), name_ru) name$pic FROM product_catalog
-		WHERE company_id = ? AND type = 'main' AND arh IS NULL$bw ORDER BY number, id");
+		WHERE company_id = ? AND type = 'main' AND arh IS NULL$bw ORDER BY " . ($bid ? 'branch_id IS NULL, ' : '') . "number, id"); // әр точканың өз реті, ортақ санаттар соңында
 	$cats->execute([$cid]);
 	$out = [];
 	foreach ($cats as $r) $out[(int)$r['id']] = ['name' => strip_tags((string)$r['name']), 'items' => [],
