@@ -1,0 +1,5 @@
+# Every address on this domain goes to index.php, which shows the QR menu
+DirectoryIndex index.php
+RewriteEngine On
+RewriteCond %{REQUEST_URI} !^/index\.php$
+RewriteRule ^ index.php [L]
