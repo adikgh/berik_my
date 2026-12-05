@@ -12,7 +12,9 @@ function qr_mode(): bool {
 
 // Request host without port and www.
 function req_host(): string {
-	$h = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
+	// A company's own domain can serve the menu through a small proxy file (domain-proxy/index.php), which sends its host here.
+	// It only picks which company.domain row to show, so trusting it opens nothing that ?c= does not already open.
+	$h = strtolower(trim((string)($_SERVER['HTTP_X_BERIK_HOST'] ?? $_SERVER['HTTP_HOST'] ?? '')));
 	$h = preg_replace('~:\d+$~', '', $h);
 	return (string)preg_replace('~^www\.~', '', $h);
 }
