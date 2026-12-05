@@ -112,7 +112,7 @@ if (!$c) {
 		$places = db()->query("SELECT c.*,
 				(SELECT MAX(cc.last_dt) FROM company_client cc WHERE cc.company_id = c.id AND cc.id IN ($mine)) mine
 			FROM company c JOIN company_menu m ON m.company_id = c.id AND m.is_on = 1
-			WHERE c.end_dt IS NULL OR c.end_dt > NOW()
+			WHERE (c.end_dt IS NULL OR c.end_dt > NOW())" . (company_col('merged_into') ? ' AND c.merged_into IS NULL' : '') . "
 			ORDER BY mine IS NULL, mine DESC, c.number, c.id")->fetchAll();
 	}
 	if (count($places) === 1) { header('Location: /menu.php?c=' . rawurlencode(slug_of($places[0]))); exit; }
@@ -141,14 +141,31 @@ if (!$s['is_on']) {
 	exit;
 }
 
-$cats = menu_items((int)$c['id']);
+$br = branches((int)$c['id']);
+$bfix = (int)($_SESSION['menu_b'][(int)$c['id']] ?? 0);
+if ($bfix && !in_array($bfix, array_map(fn($b) => (int)$b['id'], $br), true)) $bfix = 0;
+// Точка бойынша бөлек мәзір: точка таңдалмаса — алдымен точка таңдалады (әр точканың өз тағамы мен бағасы)
+$bmenu = branch_menu_on($c);
+if ($bmenu && !$bfix && count($br) === 1) $bfix = (int)$br[0]['id'];
+if ($bmenu && !$bfix && $br) {
+	$blink = domain_company() ? '/menu.php?' : '/menu.php?c=' . rawurlencode(slug_of($c)) . '&';
+	head('Мәзір · ' . $name, 'menu', '', $name);
+	?>
+	<h1><?= e($name) ?></h1>
+	<p class="muted">Мекемені таңдаңыз</p>
+	<ul class="card list">
+		<?php foreach ($br as $b): ?>
+			<li><a href="<?= e($blink . 'b=' . (int)$b['id']) ?>"><?= e($b['name']) ?></a><b><?= e((string)$b['address']) ?></b></li>
+		<?php endforeach; ?>
+	</ul>
+	<?php foot();
+	exit;
+}
+$cats = menu_items((int)$c['id'], $bmenu ? $bfix : 0);
 $look = menu_look($s);
 // Арнайы шаблон тек өз компаниясында (config/menu_tpls.php), басқада Негізгі
 $look['tpl'] = mtpl_valid($look['tpl'], slug_of($c));
 $types = menu_types($c, $s, $table !== '');
-$br = branches((int)$c['id']);
-$bfix = (int)($_SESSION['menu_b'][(int)$c['id']] ?? 0);
-if ($bfix && !in_array($bfix, array_map(fn($b) => (int)$b['id'], $br), true)) $bfix = 0;
 $zbr = $bfix ?: (int)($br[0]['id'] ?? 0);
 $zs = isset($types[1]) ? zones((int)$c['id'], $zbr) : [];
 

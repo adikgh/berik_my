@@ -190,6 +190,14 @@ function remember_company(): void {
 	$by_code = false;
 	$c = company_by_link((string)$_GET['c'], $by_code);
 	if (!$c) return;
+	// Біріктірілген компанияның ескі сілтемесі (QR стикер) → негізгі компанияның сол точкасының мәзірі
+	if (company_col('merged_into') && !empty($c['merged_into']) && ($m = company_by_id((int)$c['merged_into'])) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+		$qs = $_GET;
+		$qs['c'] = slug_of($m);
+		if ($mb = merged_branch((int)$c['id'])) $qs['b'] = $mb;
+		header('Location: ' . strtok((string)($_SERVER['REQUEST_URI'] ?? '/'), '?') . '?' . http_build_query($qs), true, 301);
+		exit;
+	}
 	$_SESSION['menu_c'] = (int)$c['id'];
 	$slug = slug_of($c);
 	setcookie('menu_c', $slug, ['expires' => time() + 3600 * 24 * 365, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
@@ -299,6 +307,24 @@ function menu_types(array $c, array $s, bool $table): array {
 	return $t;
 }
 
+// Точка бойынша бөлек мәзір (company.branch_menu = 1, 2026-12-05): әр точканың өз тағамы мен бағасы.
+// product.branch_id / product_catalog.branch_id: NULL = барлық точка. Мәзір ?b=<точка id> бойынша, таңдалмаса — точка таңдау беті.
+function company_col(string $col): bool {
+	static $m = [];
+	if (!isset($m[$col])) {
+		$q = db()->prepare("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'company' AND COLUMN_NAME = ?");
+		$q->execute([$col]);
+		$m[$col] = (int)$q->fetchColumn() === 1;
+	}
+	return $m[$col];
+}
+function branch_menu_on(array $c): bool { return company_col('branch_menu') && (int)($c['branch_menu'] ?? 0) === 1; }
+// Біріктірілген компанияның (company.merged_into) негізгі компаниядағы точкасы
+function merged_branch(int $src): int {
+	$q = db()->prepare('SELECT id FROM company_branch WHERE src_company_id = ? ORDER BY number, id LIMIT 1');
+	try { $q->execute([$src]); return (int)$q->fetchColumn(); } catch (PDOException $e) { return 0; }
+}
+
 function branches(int $cid): array {
 	$q = db()->prepare('SELECT id, name, address FROM company_branch WHERE company_id = ? ORDER BY number, id');
 	$q->execute([$cid]);
@@ -328,10 +354,11 @@ function cat_pic(array $k): string {
 	return e($ico);
 }
 
-function menu_items(int $cid): array {
+function menu_items(int $cid, int $bid = 0): array {
 	$pic = cat_pic_cols() ? ', img, icon' : '';
+	$bw = $bid ? ' AND (branch_id IS NULL OR branch_id = ' . $bid . ')' : ''; // точка бойынша бөлек мәзір
 	$cats = db()->prepare("SELECT id, COALESCE(NULLIF(name_kz, ''), name_ru) name$pic FROM product_catalog
-		WHERE company_id = ? AND type = 'main' AND arh IS NULL ORDER BY number, id");
+		WHERE company_id = ? AND type = 'main' AND arh IS NULL$bw ORDER BY number, id");
 	$cats->execute([$cid]);
 	$out = [];
 	foreach ($cats as $r) $out[(int)$r['id']] = ['name' => strip_tags((string)$r['name']), 'items' => [],
@@ -339,7 +366,7 @@ function menu_items(int $cid): array {
 	if (!$out) return [];
 	$stop = stop_ids($cid); // стоп-лист: «Жоқ» деп көрсетіледі, себетке салынбайды
 	$p = db()->query("SELECT id, catalog_id, COALESCE(NULLIF(name_kz, ''), name_ru) name, description, price, img FROM product
-		WHERE catalog_id IN (" . implode(',', array_keys($out)) . ") AND arh = 0 AND sale_online = 1 ORDER BY number IS NULL, number, name_kz");
+		WHERE catalog_id IN (" . implode(',', array_keys($out)) . ") AND arh = 0 AND sale_online = 1$bw ORDER BY number IS NULL, number, name_kz");
 	foreach ($p as $r) {
 		$price = (int)preg_replace('/\D/', '', (string)$r['price']);
 		if ($price <= 0) continue;
@@ -512,8 +539,9 @@ function place_order(array $c, array $in, ?array $me, bool $dry = false, bool $f
 	}
 	if (!$want) throw new RuntimeException('Себет бос.');
 	if (count($want) > 60) throw new RuntimeException('Тым көп тағам.');
+	$bw = branch_menu_on($c) ? ' AND (p.branch_id IS NULL OR p.branch_id = ' . $bid . ')' : ''; // тек осы точканың тағамы (бағасы да осы точканікі)
 	$p = db()->prepare("SELECT p.id, p.price, COALESCE(NULLIF(p.name_kz, ''), p.name_ru) name FROM product p JOIN product_catalog k ON k.id = p.catalog_id
-		WHERE p.id IN (" . implode(',', array_keys($want)) . ") AND k.company_id = ? AND k.arh IS NULL AND p.arh = 0 AND p.sale_online = 1");
+		WHERE p.id IN (" . implode(',', array_keys($want)) . ") AND k.company_id = ? AND k.arh IS NULL AND p.arh = 0 AND p.sale_online = 1$bw");
 	$p->execute([$cid]);
 	$lines = [];
 	$food = 0;
