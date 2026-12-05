@@ -262,6 +262,31 @@ function plan_order_off(int $cid): bool {
 }
 
 // Order types this company takes from the menu: [type id => name]
+// Үстел QR сілтемесінен (?t=): компанияның «Үстелдер» беті толтырылса — белсенді үстелдің атауымен (точкасы сай),
+// әйтпесе бұрынғыдай нөмір 1..company_menu.tables. Табылмаса null.
+function menu_table(int $cid, string $raw, int $tables, int $branch = 0): ?array {
+	$raw = mb_substr(trim(strip_tags($raw)), 0, 30);
+	if ($raw === '') return null;
+	static $ok = null;
+	if ($ok === null) {
+		try { $ok = (bool)db()->query("SHOW TABLES LIKE 'company_table'")->fetch() && (bool)db()->query("SHOW COLUMNS FROM retail_orders LIKE 'table_id'")->fetch(); }
+		catch (Throwable $e) { $ok = false; }
+	}
+	if ($ok) {
+		$q = db()->prepare('SELECT id, name, branch_id FROM company_table WHERE company_id = ? AND arh = 0');
+		$q->execute([$cid]);
+		$rows = $q->fetchAll(PDO::FETCH_ASSOC);
+		if ($rows) {
+			foreach ($rows as $r) if (mb_strtolower($r['name']) === mb_strtolower($raw) && (!$branch || !$r['branch_id'] || (int)$r['branch_id'] === $branch))
+				return ['id' => (int)$r['id'], 'name' => (string)$r['name']];
+			return null;
+		}
+	}
+	$n = (int)$raw;
+	if ((string)$n !== $raw || $n < 1 || ($tables && $n > $tables)) return null;
+	return ['id' => null, 'name' => (string)$n];
+}
+
 // 1 = Жеткізу, 2 = Өзі алып кету, 4 = Үстелге (кафе, тек QR үстел сілтемесімен)
 function menu_types(array $c, array $s, bool $table): array {
 	if (!$s['order_on'] || plan_order_off((int)$c['id'])) return [];
@@ -463,11 +488,13 @@ function place_order(array $c, array $in, ?array $me, bool $dry = false, bool $f
 	$s = menu_set($cid);
 	if (!$s['is_on'] && !$force) throw new RuntimeException('Мәзір қазір жабық.');
 	if (plan_order_off($cid) && !$force) throw new RuntimeException('Онлайн тапсырыс уақытша қолжетімсіз.');
-	$table = (int)($in['table'] ?? 0);
-	$types = menu_types($c, $s, $table > 0);
+	$t_raw = trim((string)($in['table'] ?? ''));
+	$tb = $t_raw !== '' && $t_raw !== '0' ? menu_table($cid, $t_raw, (int)$s['tables'], (int)($in['branch'] ?? 0)) : null;
+	if ($t_raw !== '' && $t_raw !== '0' && !$tb) throw new RuntimeException('Үстел табылмады.');
+	$table = $tb ? $tb['name'] : '';
+	$types = menu_types($c, $s, $table !== '');
 	$type = (int)($in['type'] ?? 0);
 	if (!isset($types[$type])) throw new RuntimeException('Тапсырыс түрін таңдаңыз.');
-	if ($table && $s['tables'] && $table > (int)$s['tables']) throw new RuntimeException('Үстел табылмады.');
 
 	$br = branches($cid);
 	$bid = (int)($in['branch'] ?? 0);
@@ -522,7 +549,7 @@ function place_order(array $c, array $in, ?array $me, bool $dry = false, bool $f
 	}
 
 	$note = mb_substr(trim(strip_tags((string)($in['comment'] ?? ''))), 0, 300);
-	$add = trim(($table ? 'Үстел ' . $table . '. ' : '') . ($name !== '' && !$me ? $name . '. ' : '') . $note);
+	$add = trim(($table !== '' && empty($tb['id']) ? 'Үстел ' . $table . '. ' : '') . ($name !== '' && !$me ? $name . '. ' : '') . $note);
 	$total = $food + $delivery;
 	$src = isset($in['src']) ? (string)$in['src'] : (qr_mode() ? 'qr' : 'my');
 	if ($dry) return ['total' => $total, 'type' => $type, 'table' => $table];
@@ -537,6 +564,7 @@ function place_order(array $c, array $in, ?array $me, bool $dry = false, bool $f
 			$addr !== '' ? $addr : null, $floor_apt !== '' ? $floor_apt : null, $phone !== '' ? $phone : null, $client ?: null, $add !== '' ? $add : null,
 			date('Y-m-d H:i:s'), date('Y-m-d H:i:s')];
 		if (source_col()) { $cols .= ', source'; $vals[] = $src; }
+		if ($tb && $type === 4 && $tb['id']) { $cols .= ', table_id, table_name'; $vals[] = $tb['id']; $vals[] = $tb['name']; }
 		$db->prepare("INSERT INTO retail_orders ($cols) VALUES (" . implode(',', array_fill(0, count($vals), '?')) . ')')->execute($vals);
 		$oid = (int)$db->lastInsertId();
 		$ins = $db->prepare('INSERT INTO retail_orders_products (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)');
@@ -556,7 +584,7 @@ function place_order(array $c, array $in, ?array $me, bool $dry = false, bool $f
 	$h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 	$bn = count($br) > 1 ? (array_values(array_filter($br, fn($b) => (int)$b['id'] === $bid))[0]['name'] ?? '') : '';
 	$txt = '🌐 <b>Сайттан тапсырыс</b> (' . ($src === 'qr' ? 'QR меню' : 'жеке кабинет') . ")\n<b>Тапсырыс:</b> #" . $num . "\n";
-	foreach (['Точка' => $bn, 'Формат' => $types[$type], 'Үстел' => $table ?: '', 'Аты' => $name, 'Телефон' => $phone, 'Адрес' => $addr, 'Этаж, кв' => $floor_apt, 'Қосымша' => $note] as $k => $v)
+	foreach (['Точка' => $bn, 'Формат' => $types[$type], 'Үстел' => $table, 'Аты' => $name, 'Телефон' => $phone, 'Адрес' => $addr, 'Этаж, кв' => $floor_apt, 'Қосымша' => $note] as $k => $v)
 		if ((string)$v !== '') $txt .= "<b>$k:</b> " . $h($v) . "\n";
 	$txt .= "\n<b>Тауарлар:</b>\n";
 	foreach ($lines as $l) $txt .= '• ' . $h($l['name']) . ': ' . $l['q'] . ' × ' . money($l['price']) . ' = ' . money($l['q'] * $l['price']) . "\n";

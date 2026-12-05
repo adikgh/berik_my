@@ -18,10 +18,11 @@ $s = $c ? menu_set((int)$c['id']) : null;
 if ($c && !$own && !$s['is_on'] && empty($_GET['c'])) { $c = null; $s = null; }
 
 // Table and branch from the QR link stay for this company while the session lives
-if ($c && isset($_GET['t'])) $_SESSION['menu_t'][(int)$c['id']] = max(0, (int)$_GET['t']);
+if ($c && isset($_GET['t'])) $_SESSION['menu_t'][(int)$c['id']] = mb_substr(trim(strip_tags((string)$_GET['t'])), 0, 30);
 if ($c && isset($_GET['b'])) $_SESSION['menu_b'][(int)$c['id']] = (int)$_GET['b'];
-$table = $c ? (int)($_SESSION['menu_t'][(int)$c['id']] ?? 0) : 0;
-if ($table && $s && $s['tables'] && $table > (int)$s['tables']) $table = 0;
+// Үстел: «Үстелдер» бетіндегі атауымен (VIP-1 т.б.), олар жоқ болса — 1..«Үстел саны»
+$tb = ($c && $s) ? menu_table((int)$c['id'], (string)($_SESSION['menu_t'][(int)$c['id']] ?? ''), (int)$s['tables'], (int)($_SESSION['menu_b'][(int)$c['id']] ?? 0)) : null;
+$table = $tb ? $tb['name'] : '';
 
 function out(array $r): void {
 	header('Content-Type: application/json; charset=utf-8');
@@ -144,7 +145,7 @@ $cats = menu_items((int)$c['id']);
 $look = menu_look($s);
 // Арнайы шаблон тек өз компаниясында (config/menu_tpls.php), басқада Негізгі
 $look['tpl'] = mtpl_valid($look['tpl'], slug_of($c));
-$types = menu_types($c, $s, $table > 0);
+$types = menu_types($c, $s, $table !== '');
 $br = branches((int)$c['id']);
 $bfix = (int)($_SESSION['menu_b'][(int)$c['id']] ?? 0);
 if ($bfix && !in_array($bfix, array_map(fn($b) => (int)$b['id'], $br), true)) $bfix = 0;
@@ -167,8 +168,8 @@ $cfg = [
 	'zones' => array_map(fn($z) => ['id' => (int)$z['id'], 'name' => $z['name'], 'price' => (int)$z['price']], $zs),
 	'min' => (int)$s['min_sum'],
 	'guest' => !$me,
-	'table' => $table,
-	'branches' => $bfix || count($br) < 2 || $table ? [] : array_map(fn($b) => ['id' => (int)$b['id'], 'name' => $b['name'], 'addr' => (string)$b['address']], $br),
+	'table' => $table !== '' ? 1 : 0,
+	'branches' => $bfix || count($br) < 2 || $table !== '' ? [] : array_map(fn($b) => ['id' => (int)$b['id'], 'name' => $b['name'], 'addr' => (string)$b['address']], $br),
 	'addrs' => $addrs,
 	'card' => (int)$look['card'],
 	'upsell' => (int)$look['upsell'],
@@ -200,19 +201,19 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 <?php if ($tpl):
 	// Template top row: where the order goes (table or branch address) and a cart button
 	$bb = $bfix ? (array_values(array_filter($br, fn($b) => (int)$b['id'] === $bfix))[0] ?? null) : ($br[0] ?? null);
-	$place = $table ? 'Үстел №' . $table : trim((string)($bb['address'] ?? ''));
+	$place = $table !== '' ? 'Үстел №' . $table : trim((string)($bb['address'] ?? ''));
 ?>
 <div class="mn_topbar">
 	<span class="mn_tb_ic"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>
-	<span class="mn_tb_t"><small><?= $table ? 'Сіз отырған орын' : (isset($types[1]) ? 'Жеткізу · самовывоз' : 'Мекеме') ?></small><b><?= e($place !== '' ? $place : $name) ?></b></span>
+	<span class="mn_tb_t"><small><?= $table !== '' ? 'Сіз отырған орын' : (isset($types[1]) ? 'Жеткізу · самовывоз' : 'Мекеме') ?></small><b><?= e($place !== '' ? $place : $name) ?></b></span>
 	<?php if ($types): ?><button type="button" class="mn_tcart" aria-label="Себет"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 8h14l-1.2 12.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9zM9 10V6.5a3 3 0 0 1 6 0V10"/></svg><i class="mn_ncnt" hidden>0</i></button><?php endif; ?>
 </div>
 <?php endif; ?>
 <div class="mn_head" id="mn_top">
 	<?php if ($cat_mode && !$start): ?><a class="ms_back" href="<?= e(rtrim($mlink, '?&')) ?>">← Санаттар</a><?php endif; ?>
-	<?php if ($tpl): ?><p class="mn_hi"><?= $table ? 'Қош келдіңіз!' : 'Бүгін не жейміз?' ?></p><?php endif; ?>
+	<?php if ($tpl): ?><p class="mn_hi"><?= $table !== '' ? 'Қош келдіңіз!' : 'Бүгін не жейміз?' ?></p><?php endif; ?>
 	<h1><?= e($name) ?></h1>
-	<?php if ($table): ?><p class="mn_table">🍽 Үстел №<?= $table ?></p><?php endif; ?>
+	<?php if ($table !== ''): ?><p class="mn_table">🍽 Үстел №<?= e($table) ?></p><?php endif; ?>
 	<?php if (trim((string)$s['note']) !== ''): ?><p class="mn_note"><?= nl2br(e((string)$s['note'])) ?></p><?php endif; ?>
 	<?php if (!$types && !$cat_mode): ?><p class="alert"><?= plan_order_off((int)$c['id']) ? 'Онлайн тапсырыс уақытша қолжетімсіз. Мәзірді қарауға болады.' : 'Қазір мәзірден тапсырыс қабылданбайды, тек қарауға болады.' ?></p><?php endif; ?>
 </div>
@@ -319,8 +320,8 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 			<?php endif; ?>
 
 			<?php if (!$me): ?>
-				<label>Атыңыз <input name="name" maxlength="60" autocomplete="given-name"<?= $table ? '' : ' required' ?>></label>
-				<label>Телефон <?= phone_input('', !$table) ?></label>
+				<label>Атыңыз <input name="name" maxlength="60" autocomplete="given-name"<?= $table !== '' ? '' : ' required' ?>></label>
+				<label>Телефон <?= phone_input('', $table === '') ?></label>
 			<?php endif; ?>
 
 			<div class="mn_dlv" data-t="1">
