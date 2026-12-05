@@ -60,12 +60,12 @@ if (!$err && !xpay_alive($x) && (!$x || isset($_GET['new']))) {
 $alive = !$err && xpay_alive($x);
 $pre = $d['mode'] === 'pre';
 
-head('Kaspi төлем', 'menu', '', $c ? (string)$c['name'] : '');
+head('Kaspi төлем', 'menu', '', $c ? brand_name($c) : '');
 ?>
 <p><a href="/menu.php">← Мәзір</a></p>
 <div class="card center pay_box">
 	<h1><?= $pre ? 'Предоплата' : 'Тапсырысты төлеу' ?></h1>
-	<p class="muted"><?= e($c['name'] ?? '') ?> · Kaspi</p>
+	<p class="muted"><?= e($c ? brand_name($c) : '') ?> · Kaspi</p>
 	<p class="pay_sum"><b><?= money((int)$d['amount']) ?></b></p>
 	<?php if ($pre): ?><p class="muted small">Тапсырыс сомасы <?= money((int)$d['total']) ?>. Қалған <?= money((int)$d['total'] - (int)$d['amount']) ?> алғанда төленеді.</p><?php endif; ?>
 	<?php if ($err): ?>

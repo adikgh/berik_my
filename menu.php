@@ -12,7 +12,8 @@ $me = me();
 if ($me && !profile_done($me) && !qr_mode()) $me = null; // unfinished profile orders like a guest
 $c = current_company();
 $own = domain_company() !== null; // company's own domain: only its menu, never the list of other places
-if ($c && !$own && !empty($_GET['c']) && slug_of($c) !== slug_clean((string)$_GET['c'])) $c = null;
+$alias = $GLOBALS['menu_alias'] ?? null; // біріктірілген компанияның сілтемесі (?c=vimo-sushi), бөлек режимде
+if ($c && !$own && !empty($_GET['c']) && slug_of($c) !== slug_clean((string)$_GET['c']) && !($alias && $alias['slug'] === slug_clean((string)$_GET['c']))) $c = null;
 $s = $c ? menu_set((int)$c['id']) : null;
 // A remembered place whose menu is off: show the list of open ones instead
 if ($c && !$own && !$s['is_on'] && empty($_GET['c'])) { $c = null; $s = null; }
@@ -74,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_GET['send'])) {
 if (isset($_GET['o'])) {
 	$oid = (int)$_GET['o'];
 	if (!in_array($oid, array_map('intval', $_SESSION['my_orders'] ?? []), true)) { header('Location: /menu.php'); exit; }
-	$q = db()->prepare('SELECT o.*, c.name company, t.name type_name FROM retail_orders o LEFT JOIN company c ON c.id = o.company_id
+	$q = db()->prepare('SELECT o.*, c.name company, c.id cid, t.name type_name FROM retail_orders o LEFT JOIN company c ON c.id = o.company_id
 		LEFT JOIN retail_orders_type t ON t.id = o.order_type WHERE o.id = ?');
 	$q->execute([$oid]);
 	$o = $q->fetch();
@@ -84,7 +85,10 @@ if (isset($_GET['o'])) {
 	$items = $p->fetchAll();
 	$st = status_words('kz');
 	$active = !in_array((int)$o['order_status'], array_merge(DONE_ST, REFUSED_ST), true);
-	head('Тапсырыс №' . order_no($o), 'menu', $active ? '<meta http-equiv="refresh" content="30">' : '', $c ? (string)$c['name'] : '');
+	// Бөлек режимде — тапсырыс түскен точканың атауы
+	$oc = ($o['cid'] && ($cc = company_by_id((int)$o['cid']))) ? $cc : null;
+	if ($oc) $o['company'] = brand_name($oc, (int)($o['branch_id'] ?? 0));
+	head('Тапсырыс №' . order_no($o), 'menu', $active ? '<meta http-equiv="refresh" content="30">' : '', $oc ? (string)$o['company'] : ($c ? (string)$c['name'] : ''));
 	?>
 	<p><a href="/menu.php">← Мәзір</a></p>
 	<div class="card">
@@ -144,24 +148,24 @@ if (!$s['is_on']) {
 $br = branches((int)$c['id']);
 $bfix = (int)($_SESSION['menu_b'][(int)$c['id']] ?? 0);
 if ($bfix && !in_array($bfix, array_map(fn($b) => (int)$b['id'], $br), true)) $bfix = 0;
-// Точка бойынша бөлек мәзір: точка таңдалмаса — алдымен точка таңдалады (әр точканың өз тағамы мен бағасы)
+// Точка бойынша бөлек мәзір (company.branch_menu): әр точканың өз тағамы мен бағасы, точка таңдалмаса — бірінші точка
 $bmenu = branch_menu_on($c);
-if ($bmenu && !$bfix && count($br) === 1) $bfix = (int)$br[0]['id'];
-if ($bmenu && !$bfix && $br) {
-	$blink = domain_company() ? '/menu.php?' : '/menu.php?c=' . rawurlencode(slug_of($c)) . '&';
-	head('Мәзір · ' . $name, 'menu', '', $name);
-	?>
-	<h1><?= e($name) ?></h1>
-	<p class="muted">Мекемені таңдаңыз</p>
-	<ul class="card list">
-		<?php foreach ($br as $b): ?>
-			<li><a href="<?= e($blink . 'b=' . (int)$b['id']) ?>"><?= e($b['name']) ?></a><b><?= e((string)$b['address']) ?></b></li>
-		<?php endforeach; ?>
-	</ul>
-	<?php foot();
-	exit;
-}
+// QR мәзір (company.branch_qr): 0 Бірге — бір сілтеме, мәзір үстінде точка чиптері; 1 Бөлек — әр точканың өз сілтемесі, чипсіз,
+// басқа точканың атауы клиентке көрінбейді. Мәзір ішіндегі сілтемелер точканы сақтайды ($mlink).
+$bqr = count($br) > 1 && branch_qr_on($c);
+// Бөлек: ?b-сыз негізгі сілтеме тек бірінші (негізгі) точканы ашады — таңдау беті де, басқа точка атауы да жоқ
+$entry = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && (isset($_GET['c']) || domain_company())
+	&& !isset($_GET['b']) && !isset($_GET['k']) && !isset($_GET['p']) && !isset($_GET['all']);
+if ($bqr && $entry) $bfix = 0;
+if ($bmenu && !$bfix && $br) $bfix = (int)$br[0]['id'];
+if ($bmenu && $bfix) $_SESSION['menu_b'][(int)$c['id']] = $bfix; // тапсырыс осы точкаға (send POST сессиядан алады)
+$bchips = $bmenu && !$bqr && count($br) > 1 && $table === '';
 $cats = menu_items((int)$c['id'], $bmenu ? $bfix : 0);
+// Бөлек режимде әр точка — өз бренді: атауы точканікі, көрінісі company_branch.menu_look (бос болса — компанияныкі)
+if ($bqr && $bfix) {
+	foreach ($br as $b) if ((int)$b['id'] === $bfix) $name = (string)$b['name'];
+	if ($bl = branch_look($bfix)) $s['look'] = $bl;
+}
 $look = menu_look($s);
 // Арнайы шаблон тек өз компаниясында (config/menu_tpls.php), басқада Негізгі
 $look['tpl'] = mtpl_valid($look['tpl'], slug_of($c));
@@ -192,10 +196,12 @@ $cfg = [
 	'upsell' => (int)$look['upsell'],
 	'upsell_ids' => menu_recommend((int)$c['id'], $cats),
 	'xpay' => ($xc = xpay_cfg((int)$c['id'])) ? xpay_opts($xc) : 0,
+	'bid' => $bmenu ? $bfix : 0, // точка мәзірі: себет әр точкаға бөлек
 ];
 
-// Menu link of this company: own domain needs no ?c
-$mlink = domain_company() ? '/menu.php?' : '/menu.php?c=' . rawurlencode(slug_of($c)) . '&';
+// Menu link of this company: own domain needs no ?c; branch menus keep their branch (b=)
+$blink = domain_company() ? '/menu.php?' : '/menu.php?c=' . rawurlencode($alias ? $alias['slug'] : slug_of($c)) . '&';
+$mlink = $blink . ($bmenu && $bfix && !$alias && !($bqr && $bfix === (int)$br[0]['id']) ? 'b=' . $bfix . '&' : ''); // бөлек: негізгі точка мен біріктірілген атауға b= керек емес
 
 // Catalog view (look.start, e.g. Бес Бармақ): first a page of category tiles, a tile opens the dishes (?k=);
 // cards like a printed menu (photo, name, price), view only: no cart and no ordering.
@@ -232,6 +238,11 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 	<h1><?= e($name) ?></h1>
 	<?php if ($table !== ''): ?><p class="mn_table">🍽 Үстел №<?= e($table) ?></p><?php endif; ?>
 	<?php if (trim((string)$s['note']) !== ''): ?><p class="mn_note"><?= nl2br(e((string)$s['note'])) ?></p><?php endif; ?>
+	<?php if ($bchips): // Бірге: точка чиптері (кассадағыдай), себет әр точкаға бөлек ?>
+		<nav class="chips mn_brs" aria-label="Точка">
+			<?php foreach ($br as $b): ?><a href="<?= e($blink . 'b=' . (int)$b['id']) ?>"<?= (int)$b['id'] === $bfix ? ' class="on" aria-current="true"' : '' ?> data-b="<?= (int)$b['id'] ?>"><?= e($b['name']) ?></a><?php endforeach; ?>
+		</nav>
+	<?php endif; ?>
 	<?php if (!$types && !$cat_mode): ?><p class="alert"><?= plan_order_off((int)$c['id']) ? 'Онлайн тапсырыс уақытша қолжетімсіз. Мәзірді қарауға болады.' : 'Қазір мәзірден тапсырыс қабылданбайды, тек қарауға болады.' ?></p><?php endif; ?>
 </div>
 
@@ -239,6 +250,7 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 	<?php if ($look['search']): // search on the start page opens the whole menu filtered (?all=1&q=) ?>
 		<form class="mn_find" action="/menu.php" method="get">
 			<?php if (!domain_company()): ?><input type="hidden" name="c" value="<?= e(slug_of($c)) ?>"><?php endif; ?>
+			<?php if (preg_match('/[?&]b=(\d+)/', $mlink, $bm)): ?><input type="hidden" name="b" value="<?= (int)$bm[1] ?>"><?php endif; ?>
 			<input type="hidden" name="all" value="1">
 			<input type="search" name="q" placeholder="Мәзірден іздеу" autocomplete="off" aria-label="Мәзірден іздеу" enterkeyhint="search">
 		</form>

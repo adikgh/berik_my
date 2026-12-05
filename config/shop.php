@@ -191,10 +191,20 @@ function remember_company(): void {
 	$c = company_by_link((string)$_GET['c'], $by_code);
 	if (!$c) return;
 	// Біріктірілген компанияның ескі сілтемесі (QR стикер) → негізгі компанияның сол точкасының мәзірі
-	if (company_col('merged_into') && !empty($c['merged_into']) && ($m = company_by_id((int)$c['merged_into'])) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+	if (company_col('merged_into') && !empty($c['merged_into']) && ($m = company_by_id((int)$c['merged_into']))) {
+		// QR мәзір «Бөлек» (branch_qr = 1): сілтеме өзгермейді (?c=vimo-sushi), негізгі компанияның атауы клиентке көрінбейді.
+		// Мәзір негізгі компанияның сол точкасынан, ішкі сілтемелер де осы атаумен ($GLOBALS['menu_alias']).
+		$mb = merged_branch((int)$c['id']);
+		if ($mb && branch_qr_on($m)) {
+			$GLOBALS['menu_alias'] = ['slug' => slug_of($c), 'b' => $mb];
+			$_GET['b'] = $mb;
+			$_SESSION['menu_c'] = (int)$m['id'];
+			return;
+		}
+		if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') return;
 		$qs = $_GET;
 		$qs['c'] = slug_of($m);
-		if ($mb = merged_branch((int)$c['id'])) $qs['b'] = $mb;
+		if ($mb) $qs['b'] = $mb;
 		header('Location: ' . strtok((string)($_SERVER['REQUEST_URI'] ?? '/'), '?') . '?' . http_build_query($qs), true, 301);
 		exit;
 	}
@@ -319,10 +329,29 @@ function company_col(string $col): bool {
 	return $m[$col];
 }
 function branch_menu_on(array $c): bool { return company_col('branch_menu') && (int)($c['branch_menu'] ?? 0) === 1; }
+// QR мәзір «Точка бойынша бөлек» (company.branch_qr = 1): әр точка — өз бренді, басқа точка клиентке көрінбейді
+function branch_qr_on(array $c): bool { return branch_menu_on($c) && company_col('branch_qr') && (int)($c['branch_qr'] ?? 0) === 1; }
+// Клиентке көрінетін атау: бөлек режимде точканың атауы (тапсырыстың не сессиядағы точка), әйтпесе компанияныкі
+function brand_name(array $c, int $bid = 0): string {
+	if (branch_qr_on($c)) {
+		$bid = $bid ?: (int)($_SESSION['menu_b'][(int)$c['id']] ?? 0);
+		foreach (branches((int)$c['id']) as $b) if ((int)$b['id'] === $bid) return (string)$b['name'];
+	}
+	return (string)$c['name'];
+}
 // Біріктірілген компанияның (company.merged_into) негізгі компаниядағы точкасы
 function merged_branch(int $src): int {
 	$q = db()->prepare('SELECT id FROM company_branch WHERE src_company_id = ? ORDER BY number, id LIMIT 1');
 	try { $q->execute([$src]); return (int)$q->fetchColumn(); } catch (PDOException $e) { return 0; }
+}
+
+// Точканың өз мәзір көрінісі (company_branch.menu_look JSON), жоқ болса ''
+function branch_look(int $bid): string {
+	try {
+		$q = db()->prepare('SELECT menu_look FROM company_branch WHERE id = ?');
+		$q->execute([$bid]);
+		return (string)$q->fetchColumn();
+	} catch (PDOException $e) { return ''; } // баған әлі жоқ базада
 }
 
 function branches(int $cid): array {

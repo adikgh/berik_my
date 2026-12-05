@@ -1,6 +1,6 @@
 // Menu: dish card, search, upsell and the cart (kept in this browser per company, sent to /menu.php?send=1)
 (function () {
-	var M = window.MENU, key = 'cart_' + M.cid, cart = {};
+	var M = window.MENU, key = 'cart_' + M.cid + (M.bid ? '_' + M.bid : ''), cart = {}; // точка мәзірі: себет әр точкаға бөлек (бір тапсырыс = бір точка)
 	try { cart = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { cart = {}; }
 
 	var $ = function (s, el) { return (el || document).querySelector(s); };
@@ -337,6 +337,31 @@
 		kgo();
 		window.addEventListener('load', function () { if (window.scrollY < 40 || Math.abs(ks.getBoundingClientRect().top) > 200) kgo(); }, { once: true });
 	}
+
+	// Точка чиптері (QR мәзір «Бірге»): себетте тағам болса, басқа точкаға өтпес бұрын сұрайды
+	$$('.mn_brs a[data-b]').forEach(function (a) {
+		a.addEventListener('click', function (e) {
+			if (+a.dataset.b === M.bid || !Object.keys(cart).length) return;
+			e.preventDefault();
+			var n = 0, cur0 = $('.mn_brs a.on'); Object.keys(cart).forEach(function (id) { n += cart[id]; });
+			var d = document.createElement('div');
+			d.className = 'mn_sheet mn_bsw';
+			d.innerHTML = '<div class="mn_box" role="dialog" aria-modal="true" aria-labelledby="mn_bsw_h">' +
+				'<button type="button" class="mn_x mn_close" aria-label="Жабу">✕</button>' +
+				'<h2 id="mn_bsw_h">Себетте ' + (cur0 ? esc(cur0.textContent) + ' точкасының' : 'басқа точканың') + ' тағамы бар</h2>' +
+				'<p class="muted">Себетте ' + n + ' тағам, ' + money(food()) + '. Бір тапсырыс тек бір точкадан жасалады.</p>' +
+				'<button type="button" class="btn mn_bsw_clr">Себетті тазалап, ' + esc(a.textContent) + ' мәзіріне өту</button>' +
+				'<button type="button" class="btn btn_light mn_bsw_keep">Себетті сақтап өту</button>' +
+				'<p class="muted small">Сақталған себет осы точкаға қайтқанда қайта шығады.</p></div>';
+			document.body.appendChild(d);
+			document.body.classList.add('mn_lock');
+			var shut = function () { d.parentNode.removeChild(d); document.body.classList.remove('mn_lock'); };
+			d.addEventListener('click', function (ev) { if (ev.target === d || ev.target.closest('.mn_close')) shut(); });
+			$('.mn_bsw_clr', d).addEventListener('click', function () { cart = {}; save(); location.href = a.href; });
+			$('.mn_bsw_keep', d).addEventListener('click', function () { location.href = a.href; });
+			$('.mn_bsw_clr', d).focus();
+		});
+	});
 
 	draw();
 	var p0 = new URL(location.href).searchParams.get('p');

@@ -229,3 +229,11 @@ body:has(.mn_old) .top { display: none; }
 .mn_tpl.mn_old .mn_cats a i { width: 32px; height: 32px; font-size: 16px; }
 .mn_tpl.mn_old .mn_cats a.on { font-weight: 600; }
 body:has(.mn_old) .wrap { padding-bottom: 32px; }
+/* Точка чиптері (QR мәзір «Бірге») және точка ауыстыру сұрағы */
+.mn_brs { margin: 10px 0 0; }
+.mn_brs a { color: var(--text); }
+.mn_brs a.on { color: #fff; }
+.mn_bsw h2 { padding-right: 40px; font-size: 19px; }
+.mn_bsw .muted { margin: 8px 0 14px; }
+.mn_bsw .btn { display: block; width: 100%; border: 0; font: inherit; font-weight: 700; margin-top: 8px; cursor: pointer; text-align: center; }
+.mn_bsw .mn_bsw_keep { background: var(--card, #f2f4f3); color: var(--text); border: 1px solid var(--line, #e3e6e4); }
