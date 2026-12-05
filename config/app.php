@@ -123,8 +123,22 @@ function my_clients(int $uid): string {
 	return $c[$uid];
 }
 
-function order_no(array $o): int {
-	return (int)($o['number'] ?: $o['id']);
+// Order number as shown to the client: branch mark first («Y-12») as in the kassa, none with shared numbering (order_num_mode = 1)
+function order_no(array $o): string {
+	if (!$o['number']) return (string)(int)$o['id'];
+	return order_pfx((int)$o['id']) . (int)$o['number'];
+}
+
+function order_pfx(int $oid): string {
+	static $col = null, $c = [];
+	if (isset($c[$oid])) return $c[$oid];
+	if ($col === null) $col = (bool)db()->query("SHOW COLUMNS FROM company LIKE 'order_num_mode'")->fetch();
+	$q = db()->prepare('SELECT b.code' . ($col ? ', c.order_num_mode m' : ', 0 m') . ' FROM retail_orders o
+		JOIN company_branch b ON b.id = o.branch_id JOIN company c ON c.id = o.company_id WHERE o.id = ?');
+	$q->execute([$oid]);
+	$r = $q->fetch();
+	$p = ($r && (int)$r['m'] !== 1) ? trim((string)$r['code']) : '';
+	return $c[$oid] = preg_replace('/[^\p{L}\p{N}\-_.#\/ ]/u', '', $p);
 }
 
 function dt(string $s, bool $time = true): string {

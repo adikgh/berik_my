@@ -427,16 +427,19 @@ function day_window(): array {
 	return [$s, date('Y-m-d H:i:s', strtotime($s . ' +1 day'))];
 }
 
-// Next order number of the day for this branch (the same rule as the kassa)
+// Next order number of the day for this branch (the same rule as the kassa).
+// company.order_num_mode = 1: one shared sequence for all branches of the company
 function next_number(int $cid, int $bid): int {
 	[$s, $e] = day_window();
+	$shared = (bool)db()->query("SHOW COLUMNS FROM company LIKE 'order_num_mode'")->fetch();
+	if ($shared) { $m = db()->prepare('SELECT order_num_mode FROM company WHERE id = ?'); $m->execute([$cid]); $shared = (int)$m->fetchColumn() === 1; }
 	$pre = "(o.preorder_dt IS NOT NULL AND o.preorder_dt != '')";
 	$acc = 'COALESCE(l.ins_dt, o.ins_dt)';
 	$tt = "(DATE($acc) = DATE(o.ins_dt) OR DATE($acc - INTERVAL 6 HOUR) = DATE(o.ins_dt - INTERVAL 6 HOUR))";
 	$q = db()->prepare("SELECT MAX(o.number) FROM retail_orders o LEFT JOIN retail_orders_log l ON l.order_id = o.id AND l.field = 'created'
-		WHERE o.company_id = :c AND o.branch_id = :b
+		WHERE o.company_id = :c AND (o.branch_id = :b OR :sh = 1)
 		AND ((NOT $pre AND o.ins_dt BETWEEN :s1 AND :e1) OR ($pre AND $tt AND $acc BETWEEN :s2 AND :e2) OR ($pre AND NOT $tt AND o.ins_dt BETWEEN :s3 AND :e3))");
-	$q->execute(['c' => $cid, 'b' => $bid, 's1' => $s, 'e1' => $e, 's2' => $s, 'e2' => $e, 's3' => $s, 'e3' => $e]);
+	$q->execute(['c' => $cid, 'b' => $bid, 'sh' => $shared ? 1 : 0, 's1' => $s, 'e1' => $e, 's2' => $s, 'e2' => $e, 's3' => $s, 'e3' => $e]);
 	return (int)$q->fetchColumn() + 1;
 }
 
@@ -613,7 +616,7 @@ function place_order(array $c, array $in, ?array $me, bool $dry = false, bool $f
 	// Telegram, as from the kassa
 	$h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 	$bn = count($br) > 1 ? (array_values(array_filter($br, fn($b) => (int)$b['id'] === $bid))[0]['name'] ?? '') : '';
-	$txt = '🌐 <b>Сайттан тапсырыс</b> (' . ($src === 'qr' ? 'QR меню' : 'жеке кабинет') . ")\n<b>Тапсырыс:</b> #" . $num . "\n";
+	$txt = '🌐 <b>Сайттан тапсырыс</b> (' . ($src === 'qr' ? 'QR меню' : 'жеке кабинет') . ")\n<b>Тапсырыс:</b> #" . (function_exists('order_pfx') ? order_pfx($oid) : '') . $num . "\n";
 	foreach (['Точка' => $bn, 'Формат' => $types[$type], 'Үстел' => $table, 'Аты' => $name, 'Телефон' => $phone, 'Адрес' => $addr, 'Этаж, кв' => $floor_apt, 'Қосымша' => $note] as $k => $v)
 		if ((string)$v !== '') $txt .= "<b>$k:</b> " . $h($v) . "\n";
 	$txt .= "\n<b>Тауарлар:</b>\n";
