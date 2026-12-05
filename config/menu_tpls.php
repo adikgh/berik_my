@@ -72,8 +72,16 @@ function mtpl_own_ok($id, $slug) {
 	return in_array(strtolower((string)$slug), isset($a[$id]['slug']) ? $a[$id]['slug'] : [], true);
 }
 
-// Сақталған tpl-ды тексеру: жоқ шаблон не басқа компанияның арнайы шаблоны => 0
+// Компанияның арнайы шаблоны (id), жоқ болса 0
+function mtpl_own_of($slug) {
+	foreach (mtpl_all() as $id => $t) if ($t[1] === 'own' && mtpl_own_ok($id, $slug)) return $id;
+	return 0;
+}
+
+// Сақталған tpl-ды тексеру. Арнайы шаблоны бар компания тек сол шаблонда тұрады (ауыспайды, user 2026-12-05).
+// Жоқ шаблон не басқа компанияның арнайы шаблоны => 0
 function mtpl_valid($id, $slug) {
+	if ($own = mtpl_own_of($slug)) return $own;
 	$id = (int)$id;
 	return $id > 0 && $id <= mtpl_max() && mtpl_own_ok($id, $slug) ? $id : 0;
 }
