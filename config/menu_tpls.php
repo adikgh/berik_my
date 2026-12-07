@@ -36,10 +36,11 @@ function mtpl_all() {
 		24 => ['Шоқ', 'vip'],
 		25 => ['Таза', 'vip'],
 		17 => ['Дала', 'own', 'slug' => ['besbarmak']], // Бес Бармақ
+		26 => ['Құймақ', 'own', 'slug' => ['kuimak']], // Құймақ (kuimak.kz)
 	];
 }
 
-function mtpl_max() { return 25; }
+function mtpl_max() { return 26; }
 
 // Бизнес түрі (1..11) => [Стандарт 10, Вип 5]; бірінші тұрғаны — сол түрге арналған
 function mtpl_map() {
