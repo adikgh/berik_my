@@ -17,6 +17,11 @@ class plan {
 	public static $mods = [];
 	public static $lims = ['kassa' => 0, 'branch' => 0, 'dish' => 0, 'order_month' => 0];
 	public static $days = null;
+	public static $enf = null; // dev ▸ Тарифтер ▸ «Төлемесе жабу» (company_plan_conf.enforce = 1)
+	public static function on() {
+		if (self::$enf === null) { try { self::$enf = (string)(self::rows("SELECT v FROM company_plan_conf WHERE k = 'enforce'")[0]['v'] ?? '') === '1'; } catch (Throwable $e) { self::$enf = false; } }
+		return PLAN_ENFORCE || self::$enf;
+	}
 
 	private static function rows($sql, $a = []) {
 		$q = db()->prepare($sql); $q->execute($a);
@@ -56,17 +61,17 @@ class plan {
 		return 'expired';
 	}
 	public static function can($m) {
-		if (!self::$sub) return !PLAN_ENFORCE;
+		if (!self::$sub) return true; // жазылымы жоқ компанияға бәрі ашық
 		return isset(self::$mods[$m]);
 	}
 	public static function lim($k) {
 		$k = preg_replace('/^lim_/', '', (string)$k);
 		return (int)(self::$lims[$k] ?? 0);
 	}
-	// Мәзір әрқашан көрінеді. blocked() тек онлайн тапсырысты жабады: PLAN_ENFORCE қосулы және
+	// Мәзір әрқашан көрінеді. blocked() тек онлайн тапсырысты жабады: жабу қосулы (plan::on()) және
 	// мерзімі өтсе (grace-тен кейін) не 'online' модулі тарифте жоқ болса. Жазылымы жоқ ('none') — рұқсат.
 	public static function blocked($m = PLAN_SITE) {
-		if (!PLAN_ENFORCE || !self::$sub) return false;
+		if (!self::on() || !self::$sub) return false;
 		return self::state() === 'expired' || !isset(self::$mods[$m]);
 	}
 	public static function banner() { return ''; } // клиенттерге көрсетілмейді
