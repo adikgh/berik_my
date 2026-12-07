@@ -317,6 +317,10 @@ function branch_ot(array $c, int $bid): array {
 			$q = db()->prepare('SELECT * FROM company_branch WHERE id = ? AND company_id = ?');
 			$q->execute([$bid, (int)$c['id']]);
 			$m[$bid] = $q->fetch(PDO::FETCH_ASSOC) ?: null;
+			// бір точкалы компанияда баптау тек компаниядан
+			$n = db()->prepare('SELECT COUNT(*) FROM company_branch WHERE company_id = ?');
+			$n->execute([(int)$c['id']]);
+			if ((int)$n->fetchColumn() < 2) $m[$bid] = null;
 		} catch (Throwable $e) {}
 	}
 	if ($m[$bid]) foreach (['delivery', 'yourself', 'coffee', 'service', 'table_mode', 'type_def'] as $k)
