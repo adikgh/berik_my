@@ -47,11 +47,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_GET['send'])) {
 			'floor_apt' => $_POST['floor_apt'] ?? '',
 			'zone' => $_POST['zone'] ?? 0,
 			'comment' => $_POST['comment'] ?? '',
+			'use_cb' => !empty($_POST['use_cb']) ? 1 : 0,
 		];
 	// Kaspi online (xpayment): the order is saved only after payment (full or prepay); the client goes to the payment page
 	$xcfg = xpay_cfg((int)$c['id']);
 	$pay = (string)($_POST['pay'] ?? '');
 	if ($xcfg && ($pay !== 'later' || !xpay_opts($xcfg)['later'])) {
+		$in['use_cb'] = 0; // онлайн төлемде кэшбэк жоқ (сома төлем кезінде өзгермесін)
 		try {
 			$did = xpay_draft_new($xcfg, $c, $in, $me, $pay === 'pre' ? 'pre' : 'full');
 		} catch (RuntimeException $e) {
@@ -196,6 +198,7 @@ $cfg = [
 	'upsell' => (int)$look['upsell'],
 	'upsell_ids' => menu_recommend((int)$c['id'], $cats),
 	'xpay' => ($xc = xpay_cfg((int)$c['id'])) ? xpay_opts($xc) : 0,
+	'cb' => cb_wallet((int)$c['id'], $me) ?: 0, // кэшбэкпен төлеу: баланс пен шегі (%)
 	'bid' => $bmenu ? $bfix : 0, // точка мәзірі: себет әр точкаға бөлек
 ];
 
@@ -372,6 +375,10 @@ $media = function (array $i, string $cat) use ($tpl, $look): string {
 
 			<div class="mn_tot">
 				<div class="row mn_dlv" data-t="1"><span>Жеткізу</span><span class="mn_dsum"></span></div>
+				<?php if ($cfg['cb']): ?>
+					<label class="mn_cb"><input type="checkbox" name="use_cb" value="1"><span>Кэшбэкпен төлеу <small>баланс <?= money($cfg['cb']['bal']) ?><?= $cfg['cb']['max'] ? ', сомасының ' . $cfg['cb']['max'] . '%-ына дейін' : '' ?></small></span></label>
+					<div class="row mn_cbrow" hidden><span>Кэшбэк</span><span class="mn_cbsum"></span></div>
+				<?php endif; ?>
 				<div class="row total"><span>Барлығы</span><span class="mn_total"></span></div>
 				<?php if ($cfg['xpay']): $xo = $cfg['xpay']; ?>
 					<div class="mn_pay" role="radiogroup" aria-label="Төлем">

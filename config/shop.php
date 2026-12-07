@@ -92,6 +92,33 @@ function menu_on(): bool {
 	return $on;
 }
 
+function col_on(string $t, string $c): bool {
+	static $m = [];
+	if (!isset($m["$t.$c"])) {
+		$q = db()->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+		$q->execute([$t, $c]);
+		$m["$t.$c"] = (int)$q->fetchColumn() === 1;
+	}
+	return $m["$t.$c"];
+}
+
+// Кэшбэкпен төлеу (кабинетке кірген клиент): осы мекемедегі баланс пен шегі (company.cashback_pay_max %, 0 не 100 = шек жоқ)
+function cb_wallet(int $cid, ?array $me): ?array {
+	if (!$me || !cashback_on() || !col_on('retail_orders', 'pay_cashback')) return null;
+	$pm = col_on('company', 'cashback_pay_max') ? 'c.cashback_pay_max' : '0';
+	$q = db()->prepare("SELECT cc.cashback_balance bal, $pm pm FROM company_client cc JOIN company c ON c.id = cc.company_id
+		WHERE cc.company_id = ? AND cc.phone = ? AND c.cashback_percent > 0 LIMIT 1");
+	$q->execute([$cid, (string)$me['phone']]);
+	$r = $q->fetch();
+	if (!$r || (int)floor((float)$r['bal']) <= 0) return null;
+	$pm = max(0, min(100, (int)$r['pm']));
+	return ['bal' => (int)floor((float)$r['bal']), 'max' => $pm >= 100 ? 0 : $pm];
+}
+
+function cb_cap(array $w, int $total): int {
+	return $w['max'] > 0 ? (int)floor(max(0, $total) * $w['max'] / 100) : max(0, $total);
+}
+
 function source_col(): bool {
 	static $on = null;
 	if ($on === null) {
@@ -646,24 +673,42 @@ function place_order(array $c, array $in, ?array $me, bool $dry = false, bool $f
 	$note = mb_substr(trim(strip_tags((string)($in['comment'] ?? ''))), 0, 300);
 	$add = trim(($table !== '' && empty($tb['id']) ? 'Үстел ' . $table . '. ' : '') . ($name !== '' && !$me ? $name . '. ' : '') . $note);
 	$total = $food + $delivery;
+	// Кэшбэкпен төлеу: баланстан және мекеменің шегінен аспайды (кассадағы loyalty::order_save сияқты)
+	$wal = !empty($in['use_cb']) ? cb_wallet($cid, $me) : null;
+	$cb = $wal ? min($wal['bal'], cb_cap($wal, $total)) : 0;
 	$src = isset($in['src']) ? (string)$in['src'] : (qr_mode() ? 'qr' : 'my');
-	if ($dry) return ['total' => $total, 'type' => $type, 'table' => $table];
+	if ($dry) return ['total' => $total - $cb, 'type' => $type, 'table' => $table];
 
 	$db = db();
 	$db->beginTransaction();
 	try {
 		$client = $phone !== '' ? client_for($cid, $phone, $name, $addr, $floor_apt) : 0;
 		$num = next_number($cid, $bid);
+		$cbal = 0;
+		if ($cb && $client) { // баланс тапсырыс сақталғанша басқа тапсырысқа кетпесін
+			$l = $db->prepare('SELECT cashback_balance FROM company_client WHERE id = ? FOR UPDATE');
+			$l->execute([$client]);
+			$cbal = (int)floor((float)$l->fetchColumn());
+			$cb = min($cb, max(0, $cbal));
+		} else $cb = 0;
+		$total -= $cb;
 		$cols = 'number, total, quantity, paid, payment_method, pay_delivery, order_type, order_status, company_id, branch_id, address, floor_apt, phone, client_id, additional, ins_dt, upd_dt';
 		$vals = [$num, $total, array_sum(array_column($lines, 'q')), 1, 'unpaid', $delivery, $type, 1, $cid, $bid,
 			$addr !== '' ? $addr : null, $floor_apt !== '' ? $floor_apt : null, $phone !== '' ? $phone : null, $client ?: null, $add !== '' ? $add : null,
 			date('Y-m-d H:i:s'), date('Y-m-d H:i:s')];
 		if (source_col()) { $cols .= ', source'; $vals[] = $src; }
+		if ($cb) { $cols .= ', pay_cashback'; $vals[] = $cb; }
 		if ($tb && $type === 4 && $tb['id']) { $cols .= ', table_id, table_name'; $vals[] = $tb['id']; $vals[] = $tb['name']; }
 		$db->prepare("INSERT INTO retail_orders ($cols) VALUES (" . implode(',', array_fill(0, count($vals), '?')) . ')')->execute($vals);
 		$oid = (int)$db->lastInsertId();
 		$ins = $db->prepare('INSERT INTO retail_orders_products (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)');
 		foreach ($lines as $l) $ins->execute([$oid, $l['id'], $l['q'], $l['price']]);
+		if ($cb) { // жұмсалды: касса loyalty::sync_order осы жазбаны pay_cashback-пен салыстырады (отказда қайтарады)
+			$db->prepare('UPDATE company_client SET cashback_balance = ? WHERE id = ?')->execute([$cbal - $cb, $client]);
+			$db->prepare("INSERT INTO company_client_cashback (company_id, client_id, order_id, type, percent, base_sum, amount, balance_after, note) VALUES (?, ?, ?, 'spend', 0, 0, ?, ?, ?)")
+				->execute([$cid, $client, $oid, -$cb, $cbal - $cb, 'кабинет']);
+			order_log_add($oid, 'cashback', '', (string)$cb);
+		}
 		order_log_add($oid, 'created', '', '#' . $num);
 		order_log_add($oid, 'status', '', '1');
 		order_log_add($oid, 'source', '', $src);
@@ -684,6 +729,7 @@ function place_order(array $c, array $in, ?array $me, bool $dry = false, bool $f
 	$txt .= "\n<b>Тауарлар:</b>\n";
 	foreach ($lines as $l) $txt .= '• ' . $h($l['name']) . ': ' . $l['q'] . ' × ' . money($l['price']) . ' = ' . money($l['q'] * $l['price']) . "\n";
 	if ($delivery) $txt .= "\n<b>Жеткізу:</b> " . money($delivery);
+	if ($cb) $txt .= "\n<b>Кэшбэкпен төленді:</b> −" . money($cb);
 	$txt .= "\n<b>Жалпы:</b> " . money($total) . "\n<b>Төлем:</b> " . (isset($in['pay_txt']) ? $h($in['pay_txt']) : 'төленбеген');
 	tg_send($c, $txt);
 

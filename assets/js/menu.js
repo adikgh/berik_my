@@ -109,7 +109,15 @@
 		if (form.elements.zone) form.elements.zone.required = d;
 		var ds = dlv();
 		$('.mn_dsum').textContent = form.elements.zone && !form.elements.zone.value ? 'аймақты таңдаңыз' : money(ds);
-		$('.mn_total').textContent = money(food() + ds);
+		var cb = 0, cbx = form.elements.use_cb, pch = $('.mn_pay input:checked');
+		if (cbx) { // кэшбэк тек «Алғанда төлеймін» не онлайн төлемсіз
+			var cbOn = !(pch && pch.value !== 'later');
+			$('.mn_cb').hidden = !cbOn;
+			if (cbOn && cbx.checked) cb = Math.min(M.cb.bal, M.cb.max ? Math.floor((food() + ds) * M.cb.max / 100) : food() + ds);
+			$('.mn_cbrow').hidden = !cb;
+			$('.mn_cbsum').textContent = '−' + money(cb);
+		}
+		$('.mn_total').textContent = money(food() + ds - cb);
 		if (!n && !sheet.hidden) close();
 	}
 
