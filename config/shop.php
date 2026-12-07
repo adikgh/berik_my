@@ -323,13 +323,22 @@ function branch_ot(array $c, int $bid): array {
 			if ((int)$n->fetchColumn() < 2) $m[$bid] = null;
 		} catch (Throwable $e) {}
 	}
-	if ($m[$bid]) foreach (['delivery', 'yourself', 'coffee', 'service', 'table_mode', 'type_def'] as $k)
+	if ($m[$bid]) foreach (['delivery', 'yourself', 'coffee', 'service', 'table_mode', 'type_def', 'delivery_price', 'chat_id', 'chat_send', 'tg_title', 'menu_min_sum', 'menu_order_on'] as $k)
 		if (isset($m[$bid][$k]) && $m[$bid][$k] !== null) $c[$k] = $m[$bid][$k];
 	return $c;
 }
 
+// 2026-12-07: QR мәзір баптауының үстіне точканың өз мәндері (ең аз сома, тапсырыс қабылдау). Бір точкалы компанияда өзгермейді
+function menu_set_b(array $s, array $c, int $bid): array {
+	$b = branch_ot($c, $bid);
+	if (isset($b['menu_min_sum'])) $s['min_sum'] = (int)$b['menu_min_sum'];
+	if (isset($b['menu_order_on'])) $s['order_on'] = (int)$b['menu_order_on'];
+	return $s;
+}
+
 // 1 = Жеткізу, 2 = Өзі алып кету, 4 = Үстелге (кафе, тек QR үстел сілтемесімен). $bid — точка белгілі болса оның түрлері
 function menu_types(array $c, array $s, bool $table, int $bid = 0): array {
+	$s = menu_set_b($s, $c, $bid);
 	if (!$s['order_on'] || plan_order_off((int)$c['id'])) return [];
 	$c = branch_ot($c, $bid);
 	if ($table) return ($s['table_on'] && (int)$c['coffee']) ? [4 => 'Үстелге'] : [];
@@ -584,6 +593,8 @@ function place_order(array $c, array $in, ?array $me, bool $dry = false, bool $f
 	$ids = array_map(fn($b) => (int)$b['id'], $br);
 	if (!in_array($bid, $ids, true)) $bid = $ids[0] ?? 0;
 	if (!$bid) throw new RuntimeException('Мекеме табылмады.');
+	$s = menu_set_b($s, $c, $bid); // 2+ точка: точканың ең аз сомасы
+	$c = branch_ot($c, $bid); // 2+ точка: точканың жеткізу бағасы мен Telegram тобы
 
 	// Prices are taken from the base, never from the browser
 	$want = [];
