@@ -307,9 +307,27 @@ function menu_table(int $cid, string $raw, int $tables, int $branch = 0): ?array
 	return ['id' => null, 'name' => (string)$n];
 }
 
-// 1 = Жеткізу, 2 = Өзі алып кету, 4 = Үстелге (кафе, тек QR үстел сілтемесімен)
-function menu_types(array $c, array $s, bool $table): array {
+// Точканың тапсырыс түрлері (2026-12-07): company_branch.delivery/yourself/coffee/service/table_mode/type_def, NULL = компанияныкі
+function branch_ot(array $c, int $bid): array {
+	static $m = [];
+	if (!$bid) return $c;
+	if (!array_key_exists($bid, $m)) {
+		$m[$bid] = null;
+		try {
+			$q = db()->prepare('SELECT * FROM company_branch WHERE id = ? AND company_id = ?');
+			$q->execute([$bid, (int)$c['id']]);
+			$m[$bid] = $q->fetch(PDO::FETCH_ASSOC) ?: null;
+		} catch (Throwable $e) {}
+	}
+	if ($m[$bid]) foreach (['delivery', 'yourself', 'coffee', 'service', 'table_mode', 'type_def'] as $k)
+		if (isset($m[$bid][$k]) && $m[$bid][$k] !== null) $c[$k] = $m[$bid][$k];
+	return $c;
+}
+
+// 1 = Жеткізу, 2 = Өзі алып кету, 4 = Үстелге (кафе, тек QR үстел сілтемесімен). $bid — точка белгілі болса оның түрлері
+function menu_types(array $c, array $s, bool $table, int $bid = 0): array {
 	if (!$s['order_on'] || plan_order_off((int)$c['id'])) return [];
+	$c = branch_ot($c, $bid);
 	if ($table) return ($s['table_on'] && (int)$c['coffee']) ? [4 => 'Үстелге'] : [];
 	$t = [];
 	if ($s['delivery_on'] && (int)$c['delivery']) $t[1] = 'Жеткізу';
@@ -553,7 +571,7 @@ function place_order(array $c, array $in, ?array $me, bool $dry = false, bool $f
 	$tb = $t_raw !== '' && $t_raw !== '0' ? menu_table($cid, $t_raw, (int)$s['tables'], (int)($in['branch'] ?? 0)) : null;
 	if ($t_raw !== '' && $t_raw !== '0' && !$tb) throw new RuntimeException('Үстел табылмады.');
 	$table = $tb ? $tb['name'] : '';
-	$types = menu_types($c, $s, $table !== '');
+	$types = menu_types($c, $s, $table !== '', (int)($in['branch'] ?? 0));
 	$type = (int)($in['type'] ?? 0);
 	if (!isset($types[$type])) throw new RuntimeException('Тапсырыс түрін таңдаңыз.');
 

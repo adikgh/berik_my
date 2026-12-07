@@ -169,7 +169,7 @@ if ($bqr && $bfix) {
 $look = menu_look($s);
 // Арнайы шаблон тек өз компаниясында (config/menu_tpls.php), басқада Негізгі
 $look['tpl'] = mtpl_valid($look['tpl'], slug_of($c));
-$types = menu_types($c, $s, $table !== '');
+$types = menu_types($c, $s, $table !== '', $bfix ?: (count($br) === 1 ? (int)$br[0]['id'] : 0)); // точканың тапсырыс түрлері
 $zbr = $bfix ?: (int)($br[0]['id'] ?? 0);
 $zs = isset($types[1]) ? zones((int)$c['id'], $zbr) : [];
 
