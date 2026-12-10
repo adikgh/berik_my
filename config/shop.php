@@ -590,7 +590,7 @@ function tg_send(array $c, string $txt): void {
 	$token = tg_token();
 	if ($token === '') { error_log('telegram: no bot token (dev ▸ Telegram bot)'); return; }
 	$ch = curl_init('https://api.telegram.org/bot' . $token . '/sendMessage');
-	curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 10, CURLOPT_POST => true,
+	curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 6, CURLOPT_POST => true,
 		CURLOPT_POSTFIELDS => ['chat_id' => $c['chat_id'], 'parse_mode' => 'html', 'text' => $txt]]);
 	$res = curl_exec($ch);
 	if ($res === false) error_log('telegram: ' . curl_error($ch));
