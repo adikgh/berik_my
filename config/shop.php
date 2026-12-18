@@ -36,11 +36,29 @@ function domain_company(): ?array {
 	if ($done) return $c;
 	$done = true;
 	$h = req_host();
-	if ($h === '' || filter_var($h, FILTER_VALIDATE_IP) || preg_match('~(^|\.)(gprog\.kz|berik\.c|localhost)$~', $h) || !domain_col()) return null;
+	if ($h === '' || filter_var($h, FILTER_VALIDATE_IP) || preg_match('~(^|\.)(berik\.c|localhost)$~', $h)) return null;
+	// <slug>.gprog.kz (besbarmak.gprog.kz): the company with that slug, or with that exact domain. Our own sites are skipped.
+	if (preg_match('~(^|\.)gprog\.kz$~', $h)) {
+		if (!preg_match('~^([a-z0-9-]+)\.gprog\.kz$~', $h, $m) || own_sub($m[1])) return null;
+		$w = []; $a = [];
+		if (slug_col()) { $w[] = 'slug = ?'; $a[] = $m[1]; }
+		if (domain_col()) { $w[] = 'domain = ?'; $a[] = $h; }
+		if (!$w) return null;
+		$q = db()->prepare('SELECT * FROM company WHERE (' . implode(' OR ', $w) . ') AND (end_dt IS NULL OR end_dt > NOW()) ORDER BY id LIMIT 1');
+		$q->execute($a);
+		return $c = $q->fetch() ?: null;
+	}
+	if (!domain_col()) return null;
 	$q = db()->prepare('SELECT * FROM company WHERE domain = ? AND (end_dt IS NULL OR end_dt > NOW()) LIMIT 1');
 	$q->execute([$h]);
 	$c = $q->fetch() ?: null;
 	return $c;
+}
+
+// Our own *.gprog.kz sites (myb, qrb, admb ...): never read as a company's menu domain
+function own_sub(string $sub): bool {
+	return in_array($sub, ['www', 'berik', 'myb', 'qrb', 'admb', 'posb', 'posm', 'dlvb', 'dstb', 'ktcb', 'devb'], true)
+		|| (bool)preg_match('~^(qr|menu)[a-z0-9]?$~', $sub);
 }
 
 // Old address of a company's own site (bes-barmak.kz/products/cat/?id=1) -> the same category of the menu.
