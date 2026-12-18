@@ -9,7 +9,7 @@ if (!function_exists('curl_init')) { http_response_code(500); exit('curl is off'
 
 $host = strtolower(preg_replace('~:\d+$~', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
 // Never proxy the menu site to itself (this folder is also in the my.berik.c repo)
-if (isset($_SERVER['HTTP_X_BERIK_HOST']) || preg_match('~(^|\.)(gprog\.kz|berik\.c)$~', $host)) { http_response_code(404); exit; }
+if (isset($_SERVER['HTTP_X_BERIK_HOST']) || preg_match('~(^|\.)berik\.c$|^(www|berik|myb|qrb|admb|posb|posm|dlvb|dstb|ktcb|devb)\.gprog\.kz$|^gprog\.kz$~', $host)) { http_response_code(404); exit; }
 $uri  = (string)($_SERVER['REQUEST_URI'] ?? '/');
 if ($uri === '' || $uri[0] !== '/') $uri = '/' . $uri;
 $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
