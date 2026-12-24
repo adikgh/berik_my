@@ -23,6 +23,8 @@ function notify_admin(): bool {
 	static $ok = null;
 	if ($ok === null) {
 		$f = __DIR__ . '/../../adm.berik.c/config/wa_lib.php';
+		// Live: the admin folder has another name. The client app (api/) keeps its own copy, the site's own login stays as it is
+		if (!is_file($f) && defined('CLIENT_API')) $f = __DIR__ . '/wa_lib.php';
 		$ok = is_file($f) && (require_once $f) && function_exists('wa_on');
 	}
 	return $ok;

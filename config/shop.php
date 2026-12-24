@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/stop_list.php';
+require_once __DIR__ . '/game.php';
 // Online menu and QR menu: the company's dishes and ordering from them.
 // QR menu is this same site opened by another host (alias), e.g. qr.berik.c:
 // then the menu opens without login. Settings per company: company_menu (admin ▸ QR меню).
@@ -727,11 +728,21 @@ function place_order(array $c, array $in, ?array $me, bool $dry = false, bool $f
 				->execute([$cid, $client, $oid, -$cb, $cbal - $cb, 'кабинет']);
 			order_log_add($oid, 'cashback', '', (string)$cb);
 		}
+		// Клиент программасы: ұпайға алған сыйлығы осы тапсырысқа 0 ₸ жол болып қосылады (config/game.php)
+		if ($client && !empty($in['reward'])) {
+			$gift = game::use_reward($cid, $client, (int)$in['reward'], $oid);
+			if (!$gift) throw new DomainException('Бұл сыйлық бұрын қолданылған не мерзімі өткен.');
+			$ins->execute([$oid, $gift['product_id'], 1, 0]);
+			order_log_add($oid, 'gift', '', $gift['name']);
+		}
 		order_log_add($oid, 'created', '', '#' . $num);
 		order_log_add($oid, 'status', '', '1');
 		order_log_add($oid, 'source', '', $src);
 		order_log_add($oid, 'items', '', implode('; ', array_map(fn($l) => $l['name'] . ' ×' . $l['q'], $lines)));
 		$db->commit();
+	} catch (DomainException $e) {
+		$db->rollBack();
+		throw new RuntimeException($e->getMessage());
 	} catch (Throwable $e) {
 		$db->rollBack();
 		error_log('menu order: ' . $e->getMessage());
@@ -741,11 +752,12 @@ function place_order(array $c, array $in, ?array $me, bool $dry = false, bool $f
 	// Telegram, as from the kassa
 	$h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 	$bn = count($br) > 1 ? (array_values(array_filter($br, fn($b) => (int)$b['id'] === $bid))[0]['name'] ?? '') : '';
-	$txt = '🌐 <b>Сайттан тапсырыс</b> (' . ($src === 'qr' ? 'QR меню' : 'жеке кабинет') . ")\n<b>Тапсырыс:</b> #" . (function_exists('order_pfx') ? order_pfx($oid) : '') . $num . "\n";
+	$txt = '🌐 <b>Сайттан тапсырыс</b> (' . (!empty($in['app']) ? 'iOS программа' : ($src === 'qr' ? 'QR меню' : 'жеке кабинет')) . ")\n<b>Тапсырыс:</b> #" . (function_exists('order_pfx') ? order_pfx($oid) : '') . $num . "\n";
 	foreach (['Точка' => $bn, 'Формат' => $types[$type], 'Үстел' => $table, 'Аты' => $name, 'Телефон' => $phone, 'Адрес' => $addr, 'Этаж, кв' => $floor_apt, 'Қосымша' => $note] as $k => $v)
 		if ((string)$v !== '') $txt .= "<b>$k:</b> " . $h($v) . "\n";
 	$txt .= "\n<b>Тауарлар:</b>\n";
 	foreach ($lines as $l) $txt .= '• ' . $h($l['name']) . ': ' . $l['q'] . ' × ' . money($l['price']) . ' = ' . money($l['q'] * $l['price']) . "\n";
+	if (!empty($gift)) $txt .= '🎁 ' . $h($gift['name']) . ": тегін (ұпайға алған)\n";
 	if ($delivery) $txt .= "\n<b>Жеткізу:</b> " . money($delivery);
 	if ($cb) $txt .= "\n<b>Кэшбэкпен төленді:</b> −" . money($cb);
 	$txt .= "\n<b>Жалпы:</b> " . money($total) . "\n<b>Төлем:</b> " . (isset($in['pay_txt']) ? $h($in['pay_txt']) : 'төленбеген');
